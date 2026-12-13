@@ -11,12 +11,14 @@ import {
   SOUND_DEFAULT_VOLUME,
   SOUND_OTHERS_GAIN,
   SOUND_VOLUME_DEATH,
+  SOUND_VOLUME_EMPTY,
+  SOUND_VOLUME_RELOAD,
   SOUND_VOLUME_SHOT,
   SOUND_VOLUME_SPAWN,
   SOUND_VOLUME_TELEPORT,
 } from './constants';
 
-export type SoundKind = 'shot' | 'teleport' | 'death' | 'spawn';
+export type SoundKind = 'shot' | 'teleport' | 'death' | 'spawn' | 'empty' | 'reload';
 
 // ---------- building blocks ----------
 
@@ -115,33 +117,33 @@ const jit = () => 1 + (Math.random() - 0.5) * 0.12;
 
 type Synth = (ctx: BaseAudioContext, dest: AudioNode, t: number) => void;
 
-/** Silenced-gun shots: a soft airy "pfft" with a low thump, sometimes a little video-game "pew". */
+/** Silenced-gun shots: the classic video-game "pew" (a fast falling sweep) wrapped in a soft airy "pfft". */
+const pew = (c: BaseAudioContext, d: AudioNode, t: number, f0: number, f1: number, dur: number, type: OscillatorType, lp: number) => {
+  tone(c, d, t, { type, f0: f0 * jit(), f1, dur, gain: 0.32, lowpass: lp, attack: 0.002 });
+  tone(c, d, t, { f0: 150 * jit(), f1: 60, dur: 0.06, gain: 0.3 }); // soft thump of the muffled shot
+};
 const SHOTS: Synth[] = [
   (c, d, t) => {
-    noise(c, d, t, { type: 'bandpass', f0: 2200 * jit(), f1: 900, q: 0.9, dur: 0.09, gain: 0.5 });
-    tone(c, d, t, { f0: 200 * jit(), f1: 70, dur: 0.07, gain: 0.45 });
-    noise(c, d, t, { type: 'highpass', f0: 5000, dur: 0.012, gain: 0.12 });
+    pew(c, d, t, 2100, 380, 0.13, 'square', 3200);
+    noise(c, d, t, { type: 'bandpass', f0: 2600, f1: 1000, q: 0.9, dur: 0.07, gain: 0.22 });
   },
   (c, d, t) => {
-    noise(c, d, t, { type: 'lowpass', f0: 1500 * jit(), f1: 400, dur: 0.1, gain: 0.55 });
-    tone(c, d, t, { type: 'triangle', f0: 160 * jit(), f1: 55, dur: 0.09, gain: 0.5 });
-    tone(c, d, t, { f0: 1100, f1: 400, dur: 0.08, gain: 0.1 });
+    pew(c, d, t, 1700, 300, 0.16, 'sawtooth', 2600);
+    noise(c, d, t, { type: 'lowpass', f0: 1800, f1: 500, dur: 0.08, gain: 0.25 });
   },
   (c, d, t) => {
-    noise(c, d, t, { type: 'bandpass', f0: 3200 * jit(), f1: 1800, q: 1.2, dur: 0.06, gain: 0.45 });
-    tone(c, d, t, { f0: 260 * jit(), f1: 90, dur: 0.05, gain: 0.35 });
-    noise(c, d, t, { type: 'highpass', f0: 6000, dur: 0.01, gain: 0.15 });
+    pew(c, d, t, 2500, 520, 0.1, 'triangle', 4000);
+    noise(c, d, t, { type: 'bandpass', f0: 3200, f1: 1600, q: 1.1, dur: 0.05, gain: 0.22 });
   },
   (c, d, t) => {
-    noise(c, d, t, { type: 'bandpass', f0: 1400 * jit(), f1: 600, q: 0.7, dur: 0.12, gain: 0.5 });
-    tone(c, d, t, { f0: 140 * jit(), f1: 50, dur: 0.11, gain: 0.5 });
-    tone(c, d, t, { type: 'triangle', f0: 900, f1: 250, dur: 0.1, gain: 0.1 });
+    pew(c, d, t, 1500, 260, 0.18, 'square', 2200);
+    noise(c, d, t, { type: 'bandpass', f0: 1500, f1: 600, q: 0.7, dur: 0.1, gain: 0.22 });
+    noise(c, d, t + 0.03, { type: 'lowpass', f0: 600, dur: 0.12, gain: 0.07 }); // the silencer's tail
   },
   (c, d, t) => {
-    noise(c, d, t, { type: 'bandpass', f0: 2800 * jit(), f1: 1200, q: 1, dur: 0.08, gain: 0.42 });
-    tone(c, d, t, { f0: 220 * jit(), f1: 80, dur: 0.07, gain: 0.4 });
-    tone(c, d, t, { f0: 1800, f1: 600, dur: 0.06, gain: 0.12 });
-    noise(c, d, t + 0.02, { type: 'lowpass', f0: 600, dur: 0.15, gain: 0.08 }); // the silencer's tail
+    pew(c, d, t, 2300, 450, 0.12, 'sawtooth', 3000);
+    tone(c, d, t + 0.015, { f0: 3400 * jit(), f1: 1400, dur: 0.05, gain: 0.07 }); // a little sparkle
+    noise(c, d, t, { type: 'bandpass', f0: 2300, f1: 900, q: 1, dur: 0.07, gain: 0.2 });
   },
 ];
 
@@ -164,35 +166,66 @@ const TELEPORTS: Synth[] = [
   },
 ];
 
-const splat = (c: BaseAudioContext, d: AudioNode, t: number, lp0: number, lp1: number, dur: number, thump: number) => {
-  noise(c, d, t, { type: 'lowpass', f0: lp0, f1: lp1, dur, gain: 0.8, q: 0.9 });
-  tone(c, d, t, { f0: thump, f1: 40, dur: 0.18, gain: 0.6 });
-  noise(c, d, t + 0.05, { type: 'bandpass', f0: 2500, q: 2, dur: 0.03, gain: 0.25 }); // wet drips
-  noise(c, d, t + 0.09, { type: 'bandpass', f0: 1800, q: 2, dur: 0.025, gain: 0.2 });
+/** A wet splat: squelchy filtered noise bursts plus rising bubbles and a soft low "blub", not a drum. */
+const splat = (c: BaseAudioContext, d: AudioNode, t: number, size: number) => {
+  noise(c, d, t, { type: 'bandpass', f0: 700 * size, f1: 250, q: 1.6, dur: 0.22, gain: 0.7, attack: 0.004 });
+  noise(c, d, t, { type: 'lowpass', f0: 900, f1: 180, dur: 0.16, gain: 0.35 });
+  for (let i = 0; i < 5; i++) {
+    const at = t + 0.02 + i * 0.035 + Math.random() * 0.02;
+    noise(c, d, at, { type: 'bandpass', f0: (500 + Math.random() * 1500) * size, q: 5, dur: 0.045, gain: 0.35 }); // squelch
+    tone(c, d, at, { f0: (220 + Math.random() * 200) * size, f1: (500 + Math.random() * 400) * size, dur: 0.04, gain: 0.16 }); // bubble
+  }
+  tone(c, d, t, { type: 'triangle', f0: 180 * size, f1: 70, dur: 0.12, gain: 0.25 }); // soft low squish
 };
 
-/** Deaths: a wet splat plus a high pitched dying squeal. */
+/** A pained groan: a buzzy voice-like tone with formant filtering, wobbling and sagging in pitch. */
+const groan = (c: BaseAudioContext, d: AudioNode, t: number, f0: number, peak: number, f1: number, dur: number, formant: number) => {
+  tone(c, d, t, { type: 'sawtooth', f0, f1: peak, dur: dur * 0.3, gain: 0.2, vibRate: 7, vibDepth: 25, lowpass: formant });
+  tone(c, d, t + dur * 0.3, { type: 'sawtooth', f0: peak, f1, dur: dur * 0.7, gain: 0.2, vibRate: 9, vibDepth: 40, lowpass: formant * 0.8 });
+  noise(c, d, t, { type: 'bandpass', f0: formant * 0.7, q: 2, dur: dur * 0.8, gain: 0.05 }); // breathy rasp
+};
+
+/** Deaths: a wet splat plus a painful, medium-high groan. */
 const DEATHS: Synth[] = [
   (c, d, t) => {
-    splat(c, d, t, 1400, 200, 0.2, 150);
-    tone(c, d, t + 0.02, { type: 'sawtooth', f0: 2300 * jit(), f1: 600, dur: 0.38, gain: 0.16, vibRate: 16, vibDepth: 120, lowpass: 3500 });
+    splat(c, d, t, 1);
+    groan(c, d, t + 0.04, 420 * jit(), 700, 300, 0.5, 1400);
   },
   (c, d, t) => {
-    splat(c, d, t, 1100, 160, 0.24, 130);
-    tone(c, d, t + 0.02, { f0: 2800 * jit(), f1: 900, dur: 0.3, gain: 0.22, vibRate: 22, vibDepth: 150 });
+    splat(c, d, t, 1.2);
+    groan(c, d, t + 0.05, 500 * jit(), 880, 380, 0.42, 1700);
   },
   (c, d, t) => {
-    splat(c, d, t, 1800, 260, 0.17, 170);
-    tone(c, d, t + 0.02, { type: 'triangle', f0: 1700 * jit(), f1: 400, dur: 0.45, gain: 0.22, vibRate: 12, vibDepth: 80 });
+    splat(c, d, t, 0.85);
+    groan(c, d, t + 0.04, 380 * jit(), 620, 240, 0.6, 1200);
   },
   (c, d, t) => {
-    splat(c, d, t, 1200, 180, 0.22, 140);
-    tone(c, d, t + 0.02, { f0: 1500 * jit(), f1: 2600, dur: 0.1, gain: 0.2 }); // "eeee-
-    tone(c, d, t + 0.12, { f0: 2600, f1: 500, dur: 0.3, gain: 0.2, vibRate: 18, vibDepth: 100 }); //      -ow"
+    splat(c, d, t, 1.1);
+    groan(c, d, t + 0.03, 560 * jit(), 950, 420, 0.38, 1900);
+    groan(c, d, t + 0.34, 450, 560, 260, 0.3, 1300); // a second weaker moan
   },
   (c, d, t) => {
-    splat(c, d, t, 1600, 220, 0.19, 160);
-    tone(c, d, t + 0.02, { type: 'square', f0: 2000 * jit(), f1: 700, dur: 0.3, gain: 0.09, vibRate: 20, vibDepth: 100, lowpass: 3000 });
+    splat(c, d, t, 0.95);
+    groan(c, d, t + 0.05, 460 * jit(), 780, 330, 0.55, 1500);
+  },
+];
+
+/** Dry click of a trigger pulled on an empty clip. */
+const EMPTY: Synth[] = [
+  (c, d, t) => {
+    noise(c, d, t, { type: 'highpass', f0: 3500, dur: 0.012, gain: 0.45, attack: 0.001 });
+    tone(c, d, t, { type: 'square', f0: 1700, f1: 900, dur: 0.02, gain: 0.12, lowpass: 3000 });
+    tone(c, d, t, { f0: 260, f1: 120, dur: 0.03, gain: 0.2 });
+  },
+];
+
+/** A magazine slapped into the gun: dull "clack" and then a metallic "click" of the latch. */
+const RELOADS: Synth[] = [
+  (c, d, t) => {
+    tone(c, d, t, { f0: 300, f1: 110, dur: 0.06, gain: 0.5 });
+    noise(c, d, t, { type: 'bandpass', f0: 1800, q: 1, dur: 0.03, gain: 0.35 });
+    noise(c, d, t + 0.09, { type: 'highpass', f0: 4000, dur: 0.012, gain: 0.4, attack: 0.001 });
+    tone(c, d, t + 0.09, { type: 'square', f0: 2600, f1: 1800, dur: 0.02, gain: 0.1, lowpass: 4000 });
   },
 ];
 
@@ -215,14 +248,16 @@ const SPAWNS: Synth[] = [
   },
 ];
 
-const BANK: Record<SoundKind, Synth[]> = { shot: SHOTS, teleport: TELEPORTS, death: DEATHS, spawn: SPAWNS };
+const BANK: Record<SoundKind, Synth[]> = { shot: SHOTS, teleport: TELEPORTS, death: DEATHS, spawn: SPAWNS, empty: EMPTY, reload: RELOADS };
 /** Approximate length in ms (to count active voices). */
-const LENGTH_MS: Record<SoundKind, number> = { shot: 220, teleport: 400, death: 600, spawn: 250 };
+const LENGTH_MS: Record<SoundKind, number> = { shot: 220, teleport: 400, death: 800, spawn: 250, empty: 80, reload: 200 };
 const CATEGORY_GAIN: Record<SoundKind, number> = {
   shot: SOUND_VOLUME_SHOT,
   teleport: SOUND_VOLUME_TELEPORT,
   death: SOUND_VOLUME_DEATH,
   spawn: SOUND_VOLUME_SPAWN,
+  empty: SOUND_VOLUME_EMPTY,
+  reload: SOUND_VOLUME_RELOAD,
 };
 /** Minimum gap between two voices of a kind (ms), and the cap of simultaneous voices. */
 const MIN_GAP_MS = 25;
@@ -243,8 +278,8 @@ const panOf = (x: number) => Math.max(-1, Math.min(1, (x - ARENA_W / 2) / (ARENA
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private idx: Record<SoundKind, number> = { shot: 0, teleport: 0, death: 0, spawn: 0 };
-  private lastAt: Record<SoundKind, number> = { shot: 0, teleport: 0, death: 0, spawn: 0 };
+  private idx: Record<SoundKind, number> = { shot: 0, teleport: 0, death: 0, spawn: 0, empty: 0, reload: 0 };
+  private lastAt: Record<SoundKind, number> = { shot: 0, teleport: 0, death: 0, spawn: 0, empty: 0, reload: 0 };
   private active = 0;
   private listeners = new Set<() => void>();
   volume = SOUND_DEFAULT_VOLUME;
