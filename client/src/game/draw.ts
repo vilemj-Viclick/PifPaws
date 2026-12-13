@@ -120,7 +120,7 @@ export function drawAnimal(
   ctx.ellipse(0, r * 0.42, r * 0.62, r * 0.46, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // --- blaster, held off-centre on the animal's right-hand side ---
+  // --- blaster, held off-centre on the animal's left-hand side ---
   if (gun) {
     ctx.save();
     ctx.rotate(facing);

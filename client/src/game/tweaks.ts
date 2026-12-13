@@ -16,6 +16,9 @@ export const TURN_LOCK_MS = 20;
 
 // ---- weapon ----
 
+/** Which hand holds the blaster: -1 = left-handed (default), 1 = right-handed. */
+export const GUN_SIDE: -1 | 1 = -1;
+
 /** Bullets in a clip. */
 export const CLIP_SIZE = 6;
 /** Time to reload an empty clip. */
@@ -32,7 +35,7 @@ export const FIRE_BUFFER_MS = 120;
 /** Time dead before coming back. */
 export const RESPAWN_MS = 2000;
 /**
- * Invulnerable time after respawning (players and bots). Firing a shot ends it immediately.
+ * Invulnerable time after a player respawns (bots get no spawn protection). Firing a shot ends it immediately.
  * 0 = no spawn protection.
  */
 export const INVULN_MS = 1500;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANIMAL_R } from './constants';
+import { ANIMAL_R, GUN_OFFSET } from './constants';
 import { DIRS, bestShot, gaussian, isThreatened, muzzle, pickSpot, shotDistance } from './ai';
 
 const body = (slot: number, x: number, y: number, facing = 0) => ({ slot, x, y, facing });
@@ -7,19 +7,19 @@ const body = (slot: number, x: number, y: number, facing = 0) => ({ slot, x, y, 
 describe('bot aiming', () => {
   it('fires from an off-centre muzzle', () => {
     const m = muzzle({ x: 100, y: 100 }, 0);
-    expect(m.y).toBeGreaterThan(100);
+    expect(Math.abs(m.y - 100)).toBeCloseTo(Math.abs(GUN_OFFSET)); // off-centre
     expect(m.x).toBeGreaterThan(100 + ANIMAL_R);
   });
 
   it('hits only when the off-centre bullet line crosses the target', () => {
-    // facing right: the bullet line is slightly below the shooter's centre
-    expect(shotDistance({ x: 100, y: 100 }, 0, { x: 400, y: 112 })).not.toBeNull();
-    expect(shotDistance({ x: 100, y: 100 }, 0, { x: 400, y: 70 })).toBeNull();
-    expect(shotDistance({ x: 100, y: 100 }, 0, { x: 50, y: 112 })).toBeNull();
+    // facing right: the bullet line is offset to the side the gun is held
+    expect(shotDistance({ x: 100, y: 100 }, 0, { x: 400, y: 100 + GUN_OFFSET })).not.toBeNull();
+    expect(shotDistance({ x: 100, y: 100 }, 0, { x: 400, y: 100 - 3 * Math.abs(GUN_OFFSET) - 30 })).toBeNull();
+    expect(shotDistance({ x: 100, y: 100 }, 0, { x: 50, y: 100 + GUN_OFFSET })).toBeNull();
   });
 
   it('turns toward an aligned target and ignores unaligned ones', () => {
-    const shot = bestShot(body(0, 100, 100), [body(1, 100, 112 + 300)]);
+    const shot = bestShot(body(0, 100, 100), [body(1, 100 - GUN_OFFSET, 400)]);
     expect(shot).not.toBeNull();
     expect(shot!.angle).toBeCloseTo(DIRS[2]!); // down
     expect(bestShot(body(0, 100, 100), [body(1, 300, 170)])).toBeNull();
@@ -39,7 +39,7 @@ describe('diagonal shooting switch', () => {
 
   it('never aims diagonally when disabled', () => {
     expect(bestShot(shooter, [target], { diagonals: false })).toBeNull();
-    const straight = bestShot(shooter, [body(1, 100, 112 + 300)], { diagonals: false });
+    const straight = bestShot(shooter, [body(1, 100 - GUN_OFFSET, 400)], { diagonals: false });
     expect(straight!.angle).toBeCloseTo(DIRS[2]!);
   });
 });

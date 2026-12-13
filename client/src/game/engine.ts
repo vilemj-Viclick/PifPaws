@@ -218,6 +218,7 @@ export class Game {
       a.occupied = owner !== null;
       a.mine = owner === this.selfId;
       if (!changed) continue;
+      this.timers[a.slot] = { nextShotAt: 0, reloadEndsAt: 0, respawnAt: 0 }; // a new player always starts with a full clip
       if (owner === null) {
         // the player left: the animal stays where it is and becomes a bot
         Object.assign(a, { ammo: CLIP_SIZE, reload: -1, alive: true, frags: 0 });
@@ -432,7 +433,7 @@ export class Game {
     // hit tests: I judge my own animal, the leader judges the bots
     for (const a of this.animals) {
       const judged = a.mine || (!a.occupied && this.isLeader);
-      if (!judged || !a.alive || now < a.invulnUntil || this.isTeleporting(a, now)) continue;
+      if (!judged || !a.alive || now < a.invulnUntil || (a.mine && this.isTeleporting(a, now))) continue;
       const b = this.bullets.find((o) => o.slot !== a.slot && Math.hypot(o.x - a.x, o.y - a.y) < ANIMAL_R + BULLET_R);
       if (!b) continue;
       this.net.broadcast({ t: 'h', id: b.id, victim: a.slot, killer: b.slot }, true);
@@ -531,7 +532,6 @@ export class Game {
         const spot = pickSpot(a.slot, this.bodies(a.slot), this.playerSlots(), Math.random, { ...BOT_AIM, attackBias: 4 });
         if (spot) {
           a.alive = true;
-          a.invulnUntil = now + INVULN_MS;
           this.startTeleport(a, spot.x, spot.y, false, now);
         }
       }

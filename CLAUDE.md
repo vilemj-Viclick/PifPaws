@@ -19,7 +19,7 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
   (connected client with the lowest peer id) simulates them (`game/ai.ts` + `Game.updateBot`) and streams `n` messages; leadership
   migrates automatically when the leader leaves. Animals are solid (`Game.separate`).
 - Movement: pressing a direction first turns the animal in place; it walks only when already facing that way or after
-  `TURN_LOCK_MS` of holding. The blaster sits off-centre (`GUN_OFFSET`), bullets fly along that offset line.
+  `TURN_LOCK_MS` of holding. The blaster sits off-centre, held in the left hand (`GUN_OFFSET`, `GUN_SIDE`), bullets fly along that offset line.
 - Wire types live in `shared/protocol.ts` (types/constants only, imported by both sides). Change them in one place.
 - Data channels are pre-negotiated: id 0 `events` (reliable), id 1 `state` (unreliable, 20 Hz).
 - Validate every incoming network message (slot ownership, finite numbers, bullet speed) - see `Game.handleMessage`.
