@@ -3,6 +3,8 @@ import { SPECIES } from '../../../shared/protocol';
 import { ANIMAL_LOOK, CLIP_SIZE } from '../game/constants';
 import { drawAnimal } from '../game/draw';
 import type { HudSnapshot } from '../game/engine';
+import type { PeerInfo } from '../../../shared/protocol';
+import type { LinkState } from '../net/mesh';
 
 function Portrait({ slot, size }: { slot: number; size: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -22,7 +24,7 @@ function Portrait({ slot, size }: { slot: number; size: number }) {
  * One status tile per animal. The tile of the animal you control is always
  * first (bottom-left) and larger; spectators see slot order.
  */
-export function Hud({ snapshot }: { snapshot: HudSnapshot }) {
+export function Hud({ snapshot, owners, links }: { snapshot: HudSnapshot; owners: PeerInfo[]; links: Record<number, LinkState> }) {
   const ordered = [...snapshot].sort((a, b) => Number(b.mine) - Number(a.mine) || a.slot - b.slot);
   return (
     <div className="hud">
@@ -30,6 +32,9 @@ export function Hud({ snapshot }: { snapshot: HudSnapshot }) {
         const species = SPECIES[a.slot]!;
         const look = ANIMAL_LOOK[species];
         const reloading = a.reload >= 0;
+        // how we are connected to the player of this animal: direct (peer-to-peer) or relayed through the server
+        const owner = owners.find((p) => p.slot === a.slot);
+        const link = !a.mine && owner ? links[owner.id] : undefined;
         return (
           <div
             key={a.slot}
@@ -41,6 +46,11 @@ export function Hud({ snapshot }: { snapshot: HudSnapshot }) {
               <div className="name">
                 {look.name}
                 <span className="tag">{a.mine ? 'you' : a.occupied ? 'player' : 'bot'}</span>
+                {link && (
+                  <span className={`tag link ${link}`} title={link === 'direct' ? 'Direct peer-to-peer connection' : link === 'relayed' ? 'No direct connection possible: relayed through the server' : 'Connecting directly...'}>
+                    {link}
+                  </span>
+                )}
               </div>
               {a.occupied && <div className="frags">★ {a.frags}</div>}
               {(

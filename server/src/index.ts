@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -7,6 +8,7 @@ import {
   MAX_PEERS,
   MAX_PLAYERS,
   type ClientMsg,
+  type IceServer,
   type PeerInfo,
   type ServerMsg,
 } from '../../shared/protocol.js';
@@ -29,6 +31,39 @@ interface Peer {
   ws: WebSocket;
   slot: number | null;
   alive: boolean;
+  /** relay rate limiting: messages in the current second */
+  relayWindow: number;
+  relayCount: number;
+}
+
+/** Relayed messages per second and client before the server starts dropping them. */
+const RELAY_LIMIT_PER_SEC = 400;
+const RELAY_MAX_TARGETS = MAX_PEERS;
+
+/**
+ * ICE servers handed to every client. STUN is always there; a TURN server (relays WebRTC traffic when a
+ * direct connection is impossible) is optional:
+ *   STUN_URLS        comma separated, default stun:stun.l.google.com:19302
+ *   TURN_URLS        comma separated, e.g. turn:turn.example.com:3478,turns:turn.example.com:5349
+ *   TURN_SECRET      coturn `static-auth-secret` (use-auth-secret): short-lived credentials are generated per client
+ *   TURN_USERNAME / TURN_CREDENTIAL   alternative: fixed credentials (coturn `user=`)
+ */
+function iceServers(): IceServer[] {
+  const list = (v: string | undefined) => (v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  const servers: IceServer[] = [{ urls: list(process.env.STUN_URLS).length ? list(process.env.STUN_URLS) : ['stun:stun.l.google.com:19302'] }];
+  const turn = list(process.env.TURN_URLS);
+  if (turn.length) {
+    const secret = process.env.TURN_SECRET;
+    if (secret) {
+      const username = `${Math.floor(Date.now() / 1000) + 24 * 3600}:pifpaws`;
+      servers.push({ urls: turn, username, credential: crypto.createHmac('sha1', secret).update(username).digest('base64') });
+    } else if (process.env.TURN_USERNAME && process.env.TURN_CREDENTIAL) {
+      servers.push({ urls: turn, username: process.env.TURN_USERNAME, credential: process.env.TURN_CREDENTIAL });
+    } else {
+      console.warn('TURN_URLS is set but neither TURN_SECRET nor TURN_USERNAME/TURN_CREDENTIAL: ignoring TURN');
+    }
+  }
+  return servers;
 }
 
 const peers = new Map<number, Peer>();
@@ -101,9 +136,9 @@ wss.on('connection', (ws) => {
     ws.close(1013, 'server full');
     return;
   }
-  const peer: Peer = { id: nextId++, ws, slot: null, alive: true };
+  const peer: Peer = { id: nextId++, ws, slot: null, alive: true, relayWindow: 0, relayCount: 0 };
   peers.set(peer.id, peer);
-  send(ws, { t: 'hello', id: peer.id, peers: [...peers.values()].map(info) });
+  send(ws, { t: 'hello', id: peer.id, peers: [...peers.values()].map(info), ice: iceServers() });
   broadcast({ t: 'peer-update', peer: info(peer) }, peer.id);
 
   ws.on('pong', () => (peer.alive = true));
@@ -136,6 +171,21 @@ wss.on('connection', (ws) => {
         // clock sync for the clients (physics is replayed on a shared server-time axis)
         if (typeof msg.c === 'number') send(ws, { t: 'pong', c: msg.c, s: Date.now() });
         break;
+      case 'relay': {
+        // Dumb forwarding for peers that cannot reach each other directly.
+        if (!Array.isArray(msg.to) || typeof msg.data !== 'string' || msg.to.length > RELAY_MAX_TARGETS) return;
+        const sec = Math.floor(Date.now() / 1000);
+        if (peer.relayWindow !== sec) {
+          peer.relayWindow = sec;
+          peer.relayCount = 0;
+        }
+        if (++peer.relayCount > RELAY_LIMIT_PER_SEC) return;
+        for (const id of msg.to) {
+          const target = typeof id === 'number' ? peers.get(id) : undefined;
+          if (target && target.id !== peer.id) send(target.ws, { t: 'relay', from: peer.id, data: msg.data });
+        }
+        break;
+      }
       case 'signal': {
         const target = peers.get(msg.to);
         if (target && target.id !== peer.id && msg.data) {

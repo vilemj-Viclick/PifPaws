@@ -3,7 +3,7 @@ import { MAX_PLAYERS, type PeerInfo } from '../../shared/protocol';
 import { Hud } from './components/Hud';
 import { Game, type HudSnapshot } from './game/engine';
 import { ARENA_H, ARENA_W } from './game/constants';
-import { Mesh, type MeshStatus } from './net/mesh';
+import { Mesh, type LinkState, type MeshStatus } from './net/mesh';
 
 const KEY_MAP: Record<string, 'left' | 'right' | 'up' | 'down' | 'fire'> = {
   ArrowLeft: 'left',
@@ -22,6 +22,7 @@ export function App() {
   const [selfId, setSelfId] = useState(0);
   const [hud, setHud] = useState<HudSnapshot>([]);
   const [denied, setDenied] = useState(false);
+  const [links, setLinks] = useState<Record<number, LinkState>>({});
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -35,6 +36,7 @@ export function App() {
       onGameMsg: (from, msg) => game.handleMessage(from, msg),
       onStatus: setStatus,
       onJoinDenied: () => setDenied(true),
+      onLinkStates: setLinks,
     });
     const game = new Game(canvas, mesh, mesh.clock.now, () => mesh.clock.synced, setHud);
     gameRef.current = game;
@@ -126,7 +128,7 @@ export function App() {
         )}
       </div>
 
-      <Hud snapshot={hud} />
+      <Hud snapshot={hud} owners={peers} links={links} />
     </div>
   );
 }
