@@ -49,7 +49,8 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
   meant to be edited by the owner); fixed geometry/looks stay in `constants.ts`.
 - Keep dependencies minimal; prefer the platform (canvas, WebRTC) over libraries.
 - Test pure logic with vitest (`*.test.ts` next to the code). Multiplayer was verified by opening several Chromium pages
-  (Playwright) against `npm start` (open the page with `?debug` to get `window.__game.debugInfo()`; CDP `Page.setWebLifecycleState` frozen/active simulates a suspended tab); use `--disable-features=WebRtcHideLocalIpsWithMdns` for local WebRTC in headless runs.
+  (Playwright) against `npm start` (open the page with `?debug` to get `window.__game.debugInfo()`; CDP `Page.setWebLifecycleState` frozen/active simulates a suspended tab); use `--disable-features=WebRtcHideLocalIpsWithMdns` for local WebRTC in headless runs. When testing multiplayer also check that
+  every client keeps agreeing on who is alive after deaths/respawns, and run one client with a skewed clock (override `performance.timeOrigin`).
 
 ## Ideas not done yet
 Weapon pickups, obstacles/maps, bot opponents, TURN server config, mobile touch controls, sound.

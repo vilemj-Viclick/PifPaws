@@ -111,15 +111,18 @@ export class Mesh {
 
   private onServerMsg(msg: ServerMsg): void {
     switch (msg.t) {
-      case 'pong':
+      case 'pong': {
+        const first = !this.clock.synced;
         this.clock.onPong(msg.c, msg.s);
+        // "online" (Join enabled) only once the shared clock is known: every timestamp depends on it
+        if (first && this.clock.synced) this.h.onStatus('online');
         break;
+      }
       case 'hello':
         this.selfId = msg.id;
-        this.startClockSync();
         this.peers = new Map(msg.peers.map((p) => [p.id, p]));
-        this.h.onStatus('online');
         this.rosterChanged();
+        this.startClockSync();
         break;
       case 'peer-update':
         this.peers.set(msg.peer.id, msg.peer);
