@@ -12,14 +12,14 @@ export const MOVE_SPEED = 200;
  * Pressing a new direction first turns the animal on the spot. It only starts walking once the key
  * has been held this long, so a quick tap is a pure turn. 0 = walk immediately (turn and move at once).
  */
-export const TURN_LOCK_MS = 50;
+export const TURN_LOCK_MS = 20;
 
 // ---- weapon ----
 
 /** Bullets in a clip. */
 export const CLIP_SIZE = 6;
 /** Time to reload an empty clip. */
-export const RELOAD_MS = 1500;
+export const RELOAD_MS = 3000;
 /** How fast bullets fly. */
 export const BULLET_SPEED = 560;
 /** Minimum time between two shots (one bullet per Space press). */
@@ -45,18 +45,18 @@ export const INVULN_MS = 1500;
 // minimum, so a large SD cannot produce negative or instant times.
 
 /** Typical time between two shots of a bot while it has a target. Lower mean = more aggressive. */
-export const BOT_SHOT_GAP_MEAN_MS = 2000;
-export const BOT_SHOT_GAP_SD_MS = 600;
+export const BOT_SHOT_GAP_MEAN_MS = 4000;
+export const BOT_SHOT_GAP_SD_MS = 4000;
 /** Typical time between two teleports of one bot (each bot rolls its own, so they are never in sync). */
-export const BOT_TELEPORT_MEAN_MS = 3000;
-export const BOT_TELEPORT_SD_MS = 1000;
+export const BOT_TELEPORT_MEAN_MS = 6000;
+export const BOT_TELEPORT_SD_MS = 3000;
 /** Typical time a bot needs to take aim after turning toward a target, before its first shot. */
 export const BOT_AIM_DELAY_MEAN_MS = 600;
 export const BOT_AIM_DELAY_SD_MS = 150;
 /** Bots only shoot at targets closer than this (px). */
 export const BOT_SHOOTING_RANGE = 450;
 /** Chance (0..1) that a bot teleports away when a bullet is about to hit it. */
-export const BOT_DODGE_CHANCE = 0.4;
+export const BOT_DODGE_CHANCE = 0.0;
 /** Bots may turn to the 4 diagonal directions to shoot. false = only up/down/left/right. */
 export const BOT_CAN_SHOOT_DIAGONALLY = false;
 
