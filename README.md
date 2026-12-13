@@ -68,7 +68,7 @@ One-time setup:
 2. Run `npm run deploy` once, then make the `pifpaws` package public on GitHub (profile > Packages > pifpaws >
    Package settings > Change visibility), so TrueNAS can pull it without credentials.
 3. In TrueNAS: Apps > Discover Apps > menu > Install via YAML, name it `pifpaws`, paste
-   [`deploy/truenas.yaml`](deploy/truenas.yaml). The game is then at `http://<nas-address>:30080`.
+   [`deploy/truenas.yaml`](deploy/truenas.yaml). The game is then at `http://<nas-address>:31370`.
 
 ### Updates
 
