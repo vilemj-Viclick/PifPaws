@@ -198,6 +198,8 @@ export class Game {
     private net: Net,
     /** shared clock, ms */
     private now: () => number,
+    /** true once the shared clock has been synchronised with the server */
+    private ready: () => boolean,
     private onHud: (snap: HudSnapshot) => void,
   ) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -330,6 +332,7 @@ export class Game {
   // ---- network input ----
 
   handleMessage(from: number, msg: GameMsg): void {
+    if (!this.ready()) return;
     this.advance();
     const now = this.now();
     switch (msg.t) {
@@ -414,7 +417,7 @@ export class Game {
     a.ammo = clamp(Math.round(ammo), 0, CLIP_SIZE);
     a.reload = r;
     a.invulnUntil = ts + ivMs;
-    if (!alive && a.alive) a.alive = false; // reported dead by the owner itself (e.g. left mid-fight)
+    a.alive = alive; // includes coming back to life after a respawn
   }
 
   /** Authority only: announce verdicts and apply them locally. */
@@ -546,7 +549,8 @@ export class Game {
   /** Bring the simulation up to the current time (any number of fixed steps), then do the network chores. */
   private advance(): void {
     const now = this.now();
-    if (this.simTime === 0) this.simTime = now;
+    if (!this.ready()) return; // the shared clock is not known yet: timestamps would be meaningless
+    if (this.simTime === 0 || this.simTime - now > 250) this.simTime = now; // first run, or the clock was corrected backwards
     if (now - this.simTime > MAX_CATCHUP_MS) this.simTime = now - MAX_CATCHUP_MS;
     while (this.simTime + STEP_MS <= now) {
       this.simTime += STEP_MS;

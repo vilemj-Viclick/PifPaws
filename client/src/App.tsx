@@ -36,7 +36,7 @@ export function App() {
       onStatus: setStatus,
       onJoinDenied: () => setDenied(true),
     });
-    const game = new Game(canvas, mesh, mesh.clock.now, setHud);
+    const game = new Game(canvas, mesh, mesh.clock.now, () => mesh.clock.synced, setHud);
     gameRef.current = game;
     meshRef.current = mesh;
     if (location.search.includes('debug')) (window as unknown as { __game?: Game }).__game = game; // for browser tests
