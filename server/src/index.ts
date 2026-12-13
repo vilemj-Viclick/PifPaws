@@ -69,7 +69,13 @@ const server = http.createServer((req, res) => {
     res.writeHead(405).end();
     return;
   }
-  const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/');
+  let urlPath: string;
+  try {
+    urlPath = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/');
+  } catch {
+    res.writeHead(400).end(); // malformed %-escape; would otherwise crash the server
+    return;
+  }
   let file = path.join(STATIC_DIR, urlPath);
   if (!file.startsWith(STATIC_DIR)) {
     res.writeHead(403).end();

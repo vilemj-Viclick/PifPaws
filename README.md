@@ -50,7 +50,27 @@ Other scripts: `npm run typecheck`, `npm test`. CI (`.github/workflows/ci.yml`) 
 
 Open the page in two or more browser tabs to try multiplayer locally.
 
-## Deploying / networking notes
+## Deploying to TrueNAS
+
+`npm run deploy` builds a Docker image (Docker Desktop must be running), pushes it to `ghcr.io/vilemj-viclick/pifpaws`
+and TrueNAS SCALE (24.10 or newer) runs it as a custom app.
+
+One-time setup:
+
+1. Log Docker in to GitHub's registry with a token that has the `write:packages` scope. With the GitHub CLI:
+   ```bash
+   gh auth refresh -h github.com -s write:packages
+   gh auth token | docker login ghcr.io -u vilemj-viclick --password-stdin
+   ```
+2. Run `npm run deploy` once, then make the `pifpaws` package public on GitHub (profile > Packages > pifpaws >
+   Package settings > Change visibility), so TrueNAS can pull it without credentials.
+3. In TrueNAS: Apps > Discover Apps > menu > Install via YAML, name it `pifpaws`, paste
+   [`deploy/truenas.yaml`](deploy/truenas.yaml). The game is then at `http://<nas-address>:30080`.
+
+Every later deploy is `npm run deploy`, followed by updating the app in the TrueNAS UI. To have the script do that too,
+copy `.env.example` to `.env` and set `DEPLOY_SSH` (needs SSH enabled on the NAS; `sudo` asks for your password).
+
+## Networking notes
 
 - Players connect via a public STUN server (`stun:stun.l.google.com:19302`). Strict NATs may need a TURN server; add one in
   `client/src/net/mesh.ts` (`RTC_CONFIG`).
