@@ -25,6 +25,13 @@ export interface IceCandidate {
   usernameFragment?: string | null;
 }
 
+/** Same shape as the browser's RTCIceServer (this file is also compiled without the DOM lib). */
+export interface IceServer {
+  urls: string | string[];
+  username?: string;
+  credential?: string;
+}
+
 export type SignalData =
   | { kind: 'offer' | 'answer'; sdp: string }
   | { kind: 'ice'; candidate: IceCandidate };
@@ -36,16 +43,22 @@ export type ClientMsg =
   | { t: 'leave' }
   | { t: 'signal'; to: number; data: SignalData }
   /** clock sync: the server answers with its own time */
-  | { t: 'ping'; c: number };
+  | { t: 'ping'; c: number }
+  /**
+   * Fallback when no direct WebRTC connection to a peer could be made (strict/carrier NATs):
+   * the server just forwards `data` (a JSON-encoded GameMsg) to the listed peers.
+   */
+  | { t: 'relay'; to: number[]; data: string };
 
 export type ServerMsg =
-  | { t: 'hello'; id: number; peers: PeerInfo[] }
+  | { t: 'hello'; id: number; peers: PeerInfo[]; ice?: IceServer[] }
   | { t: 'peer-update'; peer: PeerInfo }
   | { t: 'peer-left'; id: number }
   | { t: 'join-denied' }
   | { t: 'signal'; from: number; data: SignalData }
   /** `c` echoed from the ping, `s` = server Date.now() */
-  | { t: 'pong'; c: number; s: number };
+  | { t: 'pong'; c: number; s: number }
+  | { t: 'relay'; from: number; data: string };
 
 // ---- peer <-> peer (WebRTC data channels) ----
 //

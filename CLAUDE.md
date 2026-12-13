@@ -12,7 +12,9 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
 
 ## Architecture (keep these properties)
 - **No fixed host.** Any player may leave at any time and the others keep playing. The server only does roster + slot
-  assignment + signaling relay + a clock echo (`ping`/`pong`). Never route game traffic through it.
+  assignment + signaling + a clock echo (`ping`/`pong`) + ICE server config. It never runs game logic. Game traffic goes
+  peer-to-peer; only for a peer pair with no open data channel (strict/carrier NAT, or still connecting) `Mesh` sends the same
+  messages through the server as dumb `relay` forwarding (`mesh.ts`, the HUD shows direct/relayed per player). Keep it dumb.
 - **Shared clock.** All timestamps in game messages are server time (`net/clock.ts`, NTP-style offset from the signaling socket).
 - **Time-based simulation, never frame-based.** `Game.advance()` replays the clock in fixed steps (`STEP_MS`) from a `setInterval` and
   from every incoming message, so a hidden/throttled tab catches up; `requestAnimationFrame` only draws. Bullets are not integrated:
@@ -29,13 +31,14 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
 - Movement: pressing a direction first turns the animal in place; it walks only when already facing that way or after
   `TURN_LOCK_MS` of holding. The blaster sits off-centre, held in the left hand (`GUN_OFFSET`, `GUN_SIDE`), bullets fly along that offset line.
 - Wire types live in `shared/protocol.ts` (types/constants only, imported by both sides). Change them in one place.
-- Data channels are pre-negotiated: id 0 `events` (reliable), id 1 `state` (unreliable, 20 Hz).
+- Data channels are pre-negotiated: id 0 `events` (reliable), id 1 `state` (unreliable, 20 Hz). ICE servers (STUN, optional TURN via
+  `TURN_URLS` + `TURN_SECRET` or `TURN_USERNAME`/`TURN_CREDENTIAL`) come from the server's `hello` message.
 - Validate every incoming network message (slot ownership, only the authority may send `d`/`n`/bot `b`, finite numbers, bullet speed) -
   see `Game.handleMessage`.
 
 ## Layout
 - `client/src/game/` constants/tweaks, engine (simulation, network handling, render), judge (bullets + hit authority), authority (election), draw (animals), ai (bot aiming/teleport spots)
-- `client/src/net/mesh.ts` signaling WebSocket + RTCPeerConnection mesh; `client/src/net/clock.ts` shared clock
+- `client/src/net/mesh.ts` signaling WebSocket + RTCPeerConnection mesh + relay fallback; `client/src/net/clock.ts` shared clock
 - `client/src/components/Hud.tsx` status tiles (own tile first and bigger)
 - `server/src/index.ts` signaling + static hosting; compiled to `server/dist/server/src/index.js`
 
@@ -49,7 +52,7 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
   meant to be edited by the owner); fixed geometry/looks stay in `constants.ts`.
 - Keep dependencies minimal; prefer the platform (canvas, WebRTC) over libraries.
 - Test pure logic with vitest (`*.test.ts` next to the code). Multiplayer was verified by opening several Chromium pages
-  (Playwright) against `npm start` (open the page with `?debug` to get `window.__game.debugInfo()`; CDP `Page.setWebLifecycleState` frozen/active simulates a suspended tab); use `--disable-features=WebRtcHideLocalIpsWithMdns` for local WebRTC in headless runs. When testing multiplayer also check that
+  (Playwright) against `npm start` (open the page with `?debug` to get `window.__game.debugInfo()`; CDP `Page.setWebLifecycleState` frozen/active simulates a suspended tab); use `--disable-features=WebRtcHideLocalIpsWithMdns` for local WebRTC in headless runs. To simulate a peer that cannot connect directly, wrap `RTCPeerConnection` in an init script with `iceTransportPolicy: 'relay'` and no ICE servers. When testing multiplayer also check that
   every client keeps agreeing on who is alive after deaths/respawns, and run one client with a skewed clock (override `performance.timeOrigin`).
 
 ## Ideas not done yet

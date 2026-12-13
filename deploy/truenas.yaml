@@ -6,3 +6,8 @@ services:
     restart: unless-stopped
     ports:
       - "31370:8080" # change 31370 if something else on the NAS already uses it
+    # Optional TURN server (e.g. a coturn container) so players behind strict NATs still connect peer-to-peer.
+    # Without it, those players are relayed through this server automatically.
+    #environment:
+    #  TURN_URLS: "turn:your.host:3478"
+    #  TURN_SECRET: "same value as static-auth-secret in coturn"

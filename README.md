@@ -85,8 +85,14 @@ the NAS; `sudo` asks for your password).
 
 ## Networking notes
 
-- Players connect via a public STUN server (`stun:stun.l.google.com:19302`). Strict NATs may need a TURN server; add one in
-  `client/src/net/mesh.ts` (`RTC_CONFIG`).
+- Players try to connect directly (WebRTC). That fails behind strict or carrier-grade NATs, which is typical for phone
+  hotspots. For such a pair the game automatically **falls back to relaying that traffic through the server**
+  (the server only forwards messages; the game logic and the hit authority stay in the browsers). The HUD shows `direct`,
+  `connecting` or `relayed` next to every other player. Relaying works everywhere but adds latency.
+- ICE servers are configured on the server with environment variables (the clients get them on connect):
+  `STUN_URLS` (default `stun:stun.l.google.com:19302`), and an optional TURN server, which keeps the traffic peer-to-peer even
+  for strict NATs: `TURN_URLS` (e.g. `turn:turn.example.com:3478`) plus either `TURN_SECRET` (coturn `use-auth-secret` /
+  `static-auth-secret`; short-lived credentials are generated per client) or `TURN_USERNAME` and `TURN_CREDENTIAL`.
 - Serve over HTTPS in production (the client automatically uses `wss://`).
 - Cheating is not a goal of this version: clients are trusted.
 

@@ -53,3 +53,7 @@ button.ghost { background: transparent; color: #eef1f7; border: 1px solid #556; 
 .reload div { height: 100%; background: repeating-linear-gradient(45deg, #ff9d2e, #ff9d2e 6px, #ffbf5f 6px, #ffbf5f 12px); background-size: 17px 17px; animation: slide 0.5s linear infinite; }
 @keyframes slide { to { background-position: 17px 0; } }
 @media (max-width: 700px) { .hud { flex-wrap: wrap; } .tile { flex: 1 1 45%; } }
+
+.tag.link.direct { color: #8be28b; border-color: #3f7a3f; }
+.tag.link.relayed { color: #ffb347; border-color: #8a5a1c; }
+.tag.link.connecting { color: #9fb4ff; border-color: #44508a; }
