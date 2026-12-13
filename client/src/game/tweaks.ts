@@ -45,13 +45,13 @@ export const INVULN_MS = 1500;
 // minimum, so a large SD cannot produce negative or instant times.
 
 /** Typical time between two shots of a bot while it has a target. Lower mean = more aggressive. */
-export const BOT_SHOT_GAP_MEAN_MS = 1200;
-export const BOT_SHOT_GAP_SD_MS = 400;
+export const BOT_SHOT_GAP_MEAN_MS = 2000;
+export const BOT_SHOT_GAP_SD_MS = 600;
 /** Typical time between two teleports of one bot (each bot rolls its own, so they are never in sync). */
 export const BOT_TELEPORT_MEAN_MS = 3000;
 export const BOT_TELEPORT_SD_MS = 1000;
 /** Typical time a bot needs to take aim after turning toward a target, before its first shot. */
-export const BOT_AIM_DELAY_MEAN_MS = 500;
+export const BOT_AIM_DELAY_MEAN_MS = 600;
 export const BOT_AIM_DELAY_SD_MS = 150;
 /** Bots only shoot at targets closer than this (px). */
 export const BOT_SHOOTING_RANGE = 450;
