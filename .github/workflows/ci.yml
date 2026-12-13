@@ -35,3 +35,36 @@ jobs:
           sleep 2
           curl -fsS http://localhost:8123/ | grep -q '<div id="root">'
           kill %1
+
+  # Every push to master publishes a new image: ghcr.io/vilemj-viclick/pifpaws:<version> and :latest.
+  # TrueNAS notices an update when the tag its app uses (:latest) points to a new image.
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    # One publish at a time, so an older run cannot overwrite a newer :latest.
+    concurrency:
+      group: publish-image
+    steps:
+      # Plain git for the same reason as above.
+      - name: Check out the branch
+        env:
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth=1 --branch master "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+      - name: Build and push the image
+        env:
+          IMAGE: ghcr.io/vilemj-viclick/pifpaws
+          TOKEN: ${{ github.token }}
+        run: |
+          # major.minor from package.json, then the CI run number, for example 0.1.42
+          VERSION="$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')").${GITHUB_RUN_NUMBER}"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --label "org.opencontainers.image.version=$VERSION" -t "$IMAGE:$VERSION" -t "$IMAGE:latest" .
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:latest"
+          echo "Published \`$IMAGE:$VERSION\`" >> "$GITHUB_STEP_SUMMARY"
