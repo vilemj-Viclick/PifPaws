@@ -67,3 +67,13 @@ export const BOT_CAN_SHOOT_DIAGONALLY = false;
 export const BOT_MIN_SHOT_GAP_MS = 250;
 export const BOT_MIN_TELEPORT_MS = 700;
 export const BOT_MIN_AIM_DELAY_MS = 120;
+
+// ---- hit authority (netcode) ----
+// One player's browser (the "authority") decides who got hit; everybody else only simulates bullets.
+
+/**
+ * The authority judges bullets up to (now - this) so that position updates of laggy players still
+ * have time to arrive. Lower = deaths show up faster but laggy players get judged on older data
+ * more often (late data is cross-checked afterwards either way).
+ */
+export const AUTHORITY_HOLDBACK_MS = 100;

@@ -36,9 +36,10 @@ export function App() {
       onStatus: setStatus,
       onJoinDenied: () => setDenied(true),
     });
-    const game = new Game(canvas, mesh, setHud);
+    const game = new Game(canvas, mesh, mesh.clock.now, setHud);
     gameRef.current = game;
     meshRef.current = mesh;
+    if (location.search.includes('debug')) (window as unknown as { __game?: Game }).__game = game; // for browser tests
     game.start();
     mesh.connect();
 
@@ -64,11 +65,17 @@ export function App() {
     window.addEventListener('keyup', ku);
     window.addEventListener('keydown', onEscape);
     window.addEventListener('blur', clearKeys);
+    const onVisibility = () => {
+      if (document.hidden) clearKeys();
+      else game.resume(); // catch up immediately
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', kd);
       window.removeEventListener('keyup', ku);
       window.removeEventListener('keydown', onEscape);
       window.removeEventListener('blur', clearKeys);
+      document.removeEventListener('visibilitychange', onVisibility);
       game.stop();
       mesh.close();
     };

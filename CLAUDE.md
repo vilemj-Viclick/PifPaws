@@ -11,22 +11,31 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
   Keep the colours clearly distinguishable.
 
 ## Architecture (keep these properties)
-- **No host.** Any player, including the first one to join, may leave at any time and the others must keep playing. Don't introduce
-  state that only one peer owns. Each player is authoritative for their own animal/ammo/frags; bullets are events simulated locally on
-  every client; the victim's client reports hits (`h`).
-- The server only does roster + slot assignment + signaling relay. Never route game traffic through it.
-- Unplayed animals are **bots** (teleport, turn in place, shoot, can be shot, never land on/next to a player). The *leader*
-  (connected client with the lowest peer id) simulates them (`game/ai.ts` + `Game.updateBot`) and streams `n` messages; leadership
-  migrates automatically when the leader leaves. Animals are solid (`Game.separate`).
+- **No fixed host.** Any player may leave at any time and the others keep playing. The server only does roster + slot
+  assignment + signaling relay + a clock echo (`ping`/`pong`). Never route game traffic through it.
+- **Shared clock.** All timestamps in game messages are server time (`net/clock.ts`, NTP-style offset from the signaling socket).
+- **Time-based simulation, never frame-based.** `Game.advance()` replays the clock in fixed steps (`STEP_MS`) from a `setInterval` and
+  from every incoming message, so a hidden/throttled tab catches up; `requestAnimationFrame` only draws. Bullets are not integrated:
+  position = origin + velocity * (now - shot time) (`game/judge.ts`). Do not add per-frame `dt` physics.
+- **Hit authority.** Players (animal handlers) elect one authority: lowest average RTT to the other players (`game/authority.ts`;
+  pings `p`/`q`, reports `l`, claims `a`). Elected only when there is none or it left (it repeats its claim so newcomers learn it);
+  with no player there is no authority and bots are passive. Only the authority judges hits (`Judge.evaluate`, up to
+  `now - AUTHORITY_HOLDBACK_MS`) and sends death verdicts `d {id, victim, killer, x, y, ts}`; late position samples are cross-checked
+  against bullets (`Judge.addSample(..., recheck)`). Victims snap to the verdict position. Every client records all samples/bullets so
+  any of them can take over instantly. The authority does not stream bullets; everyone simulates them from `b {ts, origin, velocity}`.
+- Each player is authoritative for their own position, ammo and frags (`s` messages with timestamp and remaining spawn protection).
+- The authority also simulates the bots (`game/ai.ts` + `Game.updateBot`) and streams them as `n`. Bots teleport, turn in place, shoot,
+  can be shot, never land on/next to a player. Animals are solid (`Game.separate`).
 - Movement: pressing a direction first turns the animal in place; it walks only when already facing that way or after
   `TURN_LOCK_MS` of holding. The blaster sits off-centre, held in the left hand (`GUN_OFFSET`, `GUN_SIDE`), bullets fly along that offset line.
 - Wire types live in `shared/protocol.ts` (types/constants only, imported by both sides). Change them in one place.
 - Data channels are pre-negotiated: id 0 `events` (reliable), id 1 `state` (unreliable, 20 Hz).
-- Validate every incoming network message (slot ownership, finite numbers, bullet speed) - see `Game.handleMessage`.
+- Validate every incoming network message (slot ownership, only the authority may send `d`/`n`/bot `b`, finite numbers, bullet speed) -
+  see `Game.handleMessage`.
 
 ## Layout
-- `client/src/game/` constants, engine (simulation + render loop), draw (animals), ai (bot aiming/teleport spots)
-- `client/src/net/mesh.ts` signaling WebSocket + RTCPeerConnection mesh
+- `client/src/game/` constants/tweaks, engine (simulation, network handling, render), judge (bullets + hit authority), authority (election), draw (animals), ai (bot aiming/teleport spots)
+- `client/src/net/mesh.ts` signaling WebSocket + RTCPeerConnection mesh; `client/src/net/clock.ts` shared clock
 - `client/src/components/Hud.tsx` status tiles (own tile first and bigger)
 - `server/src/index.ts` signaling + static hosting; compiled to `server/dist/server/src/index.js`
 
@@ -40,7 +49,7 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
   meant to be edited by the owner); fixed geometry/looks stay in `constants.ts`.
 - Keep dependencies minimal; prefer the platform (canvas, WebRTC) over libraries.
 - Test pure logic with vitest (`*.test.ts` next to the code). Multiplayer was verified by opening several Chromium pages
-  (Playwright) against `npm start`; use `--disable-features=WebRtcHideLocalIpsWithMdns` for local WebRTC in headless runs.
+  (Playwright) against `npm start` (open the page with `?debug` to get `window.__game.debugInfo()`; CDP `Page.setWebLifecycleState` frozen/active simulates a suspended tab); use `--disable-features=WebRtcHideLocalIpsWithMdns` for local WebRTC in headless runs.
 
 ## Ideas not done yet
 Weapon pickups, obstacles/maps, bot opponents, TURN server config, mobile touch controls, sound.

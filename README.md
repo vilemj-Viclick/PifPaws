@@ -11,10 +11,13 @@ art (all drawn in code, no image assets).
 - **Frontend**: React + TypeScript + Vite, rendering on a `<canvas>`.
 - **Server**: a very small Node.js signaling server (TypeScript compiled to plain JS, uses `ws`). It hands out player slots and relays
   WebRTC offers/answers/ICE. It also serves the built client in production.
-- **Multiplayer**: full-mesh WebRTC data channels. There is no host: each player owns their animal, bullets are simulated on every
-  client, and the victim's client decides if it was hit. If the first player (or anyone) leaves, the rest keep playing, and new people
-  can still join because the server only brokers connections.
-- Animals nobody controls are **bots**: they teleport (animated) at their own irregular pace to spots where they can shoot or stay out of the line of fire, turn in place and shoot, and can be shot. One client (the lowest id, so it hands over automatically) simulates them for everyone.
+- **Multiplayer**: full-mesh WebRTC data channels with a shared (server-synchronised) clock. Each player owns their own animal.
+  The server stays tiny. Among the players, one browser, the **authority** (the player with the lowest average latency to the others),
+  decides who got hit; it is elected only when there is none (e.g. the previous one left). Bullets are not streamed: a shot is sent once
+  with its origin, velocity and timestamp, and everybody (including the authority) computes its flight from time alone. The authority
+  replays bullets against the players' timestamped positions, so a laggy player who "dodged" too late is still hit, and it snaps to where
+  it really was when it died. The simulation is time based, so a hidden browser tab keeps playing and catches up when shown again.
+- Animals nobody controls are **bots** (they only act while at least one player is present; the authority simulates them): they teleport (animated) at their own irregular pace to spots where they can shoot or stay out of the line of fire, turn in place and shoot, and can be shot. They hand over automatically when the authority leaves.
 
 ## Controls
 

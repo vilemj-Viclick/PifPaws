@@ -1,3 +1,4 @@
+import { Clock } from './clock';
 import type { ClientMsg, GameMsg, IceCandidate, PeerInfo, ServerMsg, SignalData } from '../../../shared/protocol';
 
 export type MeshStatus = 'connecting' | 'online' | 'closed';
@@ -38,6 +39,8 @@ export class Mesh {
   private peers = new Map<number, PeerInfo>();
   private links = new Map<number, Link>();
   private retryTimers = new Set<number>();
+  private pingTimer = 0;
+  readonly clock = new Clock();
 
   constructor(private h: MeshHandlers) {}
 
@@ -56,7 +59,16 @@ export class Mesh {
     };
   }
 
+  /** A burst of pings right away (best round trip wins), then a slow refresh. */
+  private startClockSync(): void {
+    const ping = () => this.sendServer({ t: 'ping', c: this.clock.stamp() });
+    for (let i = 0; i < 6; i++) setTimeout(ping, i * 150);
+    clearInterval(this.pingTimer);
+    this.pingTimer = window.setInterval(ping, 15_000);
+  }
+
   close(): void {
+    clearInterval(this.pingTimer);
     const ws = this.ws;
     this.ws = null;
     ws?.close();
@@ -69,6 +81,13 @@ export class Mesh {
 
   leave(): void {
     this.sendServer({ t: 'leave' });
+  }
+
+  /** Send to a single peer. */
+  send(peerId: number, msg: GameMsg, reliable: boolean): void {
+    const link = this.links.get(peerId);
+    const ch = reliable ? link?.events : link?.state;
+    if (ch?.readyState === 'open') ch.send(JSON.stringify(msg));
   }
 
   /** Send to every connected peer. */
@@ -92,8 +111,12 @@ export class Mesh {
 
   private onServerMsg(msg: ServerMsg): void {
     switch (msg.t) {
+      case 'pong':
+        this.clock.onPong(msg.c, msg.s);
+        break;
       case 'hello':
         this.selfId = msg.id;
+        this.startClockSync();
         this.peers = new Map(msg.peers.map((p) => [p.id, p]));
         this.h.onStatus('online');
         this.rosterChanged();
