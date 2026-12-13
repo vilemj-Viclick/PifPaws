@@ -76,4 +76,4 @@ export const BOT_MIN_AIM_DELAY_MS = 120;
  * have time to arrive. Lower = deaths show up faster but laggy players get judged on older data
  * more often (late data is cross-checked afterwards either way).
  */
-export const AUTHORITY_HOLDBACK_MS = 100;
+export const AUTHORITY_HOLDBACK_MS = 60;

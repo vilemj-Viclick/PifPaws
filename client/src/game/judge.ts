@@ -20,8 +20,15 @@ export interface Bullet {
   t0: number; // ms, shared clock
   /** time the bullet leaves the arena */
   tEnd: number;
-  /** set once it hit something */
+  /** set once the authority's verdict says it hit something */
   hitAt?: number;
+  /**
+   * Predicted impact time, computed locally from the known positions (every client does this).
+   * Only used to stop drawing the bullet the moment it touches an animal, so it never seems to fly
+   * through it while the authority's verdict is still on its way. The verdict stays authoritative.
+   */
+  predHitAt?: number;
+  predCheckedTo?: number;
   /** judged up to this time */
   checkedTo: number;
 }
@@ -179,6 +186,35 @@ export class Judge {
    * With `onlySlot` just that animal is considered (cross-check after a late sample), and bullets
    * already judged past `from` are still examined.
    */
+  /** First moment in [start, end] the bullet touches a hittable animal (without changing any state). */
+  private firstHit(b: Bullet, start: number, end: number, slots: readonly number[]): Death | null {
+    for (let t = start; t <= end; t += STEP_MS) {
+      const bp = bulletPos(b, t);
+      for (const slot of slots) {
+        if (slot === b.slot || !this.hittable(slot, t)) continue;
+        const p = this.posAt(slot, t);
+        if (p && Math.hypot(p.x - bp.x, p.y - bp.y) < ANIMAL_R + BULLET_R) {
+          return { id: b.id, victim: slot, killer: b.slot, ts: t, x: p.x, y: p.y };
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Local impact prediction for display (see Bullet.predHitAt). Cheap: continues where it stopped. */
+  predict(now: number): void {
+    const slots = [...this.samples.keys()];
+    for (const b of this.bullets) {
+      if (b.hitAt !== undefined || b.predHitAt !== undefined) continue;
+      const start = Math.max(b.t0, b.predCheckedTo ?? b.t0);
+      const end = Math.min(b.tEnd, now);
+      if (start > end) continue;
+      b.predCheckedTo = end + STEP_MS;
+      const hit = this.firstHit(b, start, end, slots);
+      if (hit) b.predHitAt = hit.ts;
+    }
+  }
+
   private scan(from: number, to: number, onlySlot: number | null): Death[] {
     const deaths: Death[] = [];
     const slots = onlySlot !== null ? [onlySlot] : [...this.samples.keys()];
@@ -186,18 +222,7 @@ export class Judge {
       if (b.hitAt !== undefined) continue;
       const start = onlySlot !== null ? Math.max(b.t0, from) : Math.max(b.t0, b.checkedTo, from);
       const end = Math.min(b.tEnd, to);
-      let hit: Death | null = null;
-      for (let t = start; t <= end && !hit; t += STEP_MS) {
-        const bp = bulletPos(b, t);
-        for (const slot of slots) {
-          if (slot === b.slot || !this.hittable(slot, t)) continue;
-          const p = this.posAt(slot, t);
-          if (p && Math.hypot(p.x - bp.x, p.y - bp.y) < ANIMAL_R + BULLET_R) {
-            hit = { id: b.id, victim: slot, killer: b.slot, ts: t, x: p.x, y: p.y };
-            break;
-          }
-        }
-      }
+      const hit = this.firstHit(b, start, end, slots);
       if (onlySlot === null) b.checkedTo = Math.max(b.checkedTo, end);
       if (hit) {
         b.hitAt = hit.ts;

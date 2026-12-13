@@ -556,6 +556,7 @@ export class Game {
       this.simTime += STEP_MS;
       this.step(STEP_MS / 1000, this.simTime);
     }
+    this.judge.predict(now);
     this.network(now);
   }
 
@@ -773,7 +774,7 @@ export class Game {
 
     // bullets are a pure function of time: position = origin + velocity * (now - shot time)
     for (const jb of this.judge.bullets) {
-      if (now < jb.t0 || now >= jb.tEnd || (jb.hitAt !== undefined && now >= jb.hitAt)) continue;
+      if (now < jb.t0 || now >= jb.tEnd || now >= Math.min(jb.hitAt ?? Infinity, jb.predHitAt ?? Infinity)) continue;
       const pos = bulletPos(jb, now);
       const b = { slot: jb.slot, x: pos.x, y: pos.y, vx: jb.vx, vy: jb.vy };
       const look = ANIMAL_LOOK[SPECIES[b.slot]!];
