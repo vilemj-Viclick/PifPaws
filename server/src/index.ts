@@ -132,6 +132,10 @@ wss.on('connection', (ws) => {
         peer.slot = null;
         broadcast({ t: 'peer-update', peer: info(peer) });
         break;
+      case 'ping':
+        // clock sync for the clients (physics is replayed on a shared server-time axis)
+        if (typeof msg.c === 'number') send(ws, { t: 'pong', c: msg.c, s: Date.now() });
+        break;
       case 'signal': {
         const target = peers.get(msg.to);
         if (target && target.id !== peer.id && msg.data) {
