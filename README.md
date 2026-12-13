@@ -70,8 +70,18 @@ One-time setup:
 3. In TrueNAS: Apps > Discover Apps > menu > Install via YAML, name it `pifpaws`, paste
    [`deploy/truenas.yaml`](deploy/truenas.yaml). The game is then at `http://<nas-address>:30080`.
 
-Every later deploy is `npm run deploy`, followed by updating the app in the TrueNAS UI. To have the script do that too,
-copy `.env.example` to `.env` and set `DEPLOY_SSH` (needs SSH enabled on the NAS; `sudo` asks for your password).
+### Updates
+
+Every push to `master` makes GitHub Actions publish a new image, tagged with a version (`0.1.<CI run number>`) and
+`latest`. The app in TrueNAS uses `latest`, so TrueNAS shows **Update available** once it has seen the new image. It
+checks about once a day; click Update to install it. To roll back, edit the app and replace `latest` with an older version.
+
+If the publish step is denied access to a package that was first pushed from your computer, open the package on GitHub,
+go to Package settings > Manage Actions access, and give the `PifPaws` repository the Write role.
+
+To deploy your local files without going through GitHub, run `npm run deploy` (it also moves `latest`), then update the
+app in TrueNAS. To have the script do that too, copy `.env.example` to `.env` and set `DEPLOY_SSH` (needs SSH enabled on
+the NAS; `sudo` asks for your password).
 
 ## Networking notes
 
