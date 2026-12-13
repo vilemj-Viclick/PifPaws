@@ -1,8 +1,8 @@
 {
-  "shot": ["shot-1.ogg", "shot-2.ogg", "shot-3.ogg", "shot-4.ogg", "shot-5.ogg"],
+  "shot": ["shot-1.ogg", "shot-2.ogg", "shot-3.ogg", "shot-4.ogg", "shot-5.ogg","RIC1.WAV", "RIC2.WAV"],
   "teleport": ["teleport-1.ogg", "teleport-2.ogg", "teleport-3.ogg"],
-  "death": ["death-1.ogg", "death-2.ogg", "death-3.ogg", "death-4.ogg"],
+  "death": ["DEATH1.WAV", "DEATH2.WAV", "DEATH3.WAV", "DEATH4.WAV", "DEATH5.WAV", "DEATH6.WAV", "GR_PAIN1.WAV", "GR_PAIN2.WAV", "GR_PAIN3.WAV", "GR_PAIN4.WAV", "GR_PAIN5.WAV", "GR_PAIN6.WAV", "PAIN1.WAV", "PAIN2.WAV"],
   "spawn": ["spawn-1.ogg", "spawn-2.ogg", "spawn-3.ogg", "spawn-4.ogg"],
   "empty": ["empty-1.ogg"],
-  "reload": ["reload-1.ogg"]
+  "reload": ["reload-1.ogg", "357_RELO.WAV", "RELOAD3.WAV", "SCOCK1.WAV"]
 }
