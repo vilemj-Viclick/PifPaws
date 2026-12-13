@@ -36,7 +36,8 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
 
 ## Conventions
 - TypeScript strict, no `any`. Server code uses ESM with `.js` import suffixes (NodeNext).
-- Tunable gameplay numbers go in `client/src/game/constants.ts`.
+- Tunable gameplay numbers (speeds, clip, reload, invulnerability, bot timing, ...) go in `client/src/game/tweaks.ts` (documented,
+  meant to be edited by the owner); fixed geometry/looks stay in `constants.ts`.
 - Keep dependencies minimal; prefer the platform (canvas, WebRTC) over libraries.
 - Test pure logic with vitest (`*.test.ts` next to the code). Multiplayer was verified by opening several Chromium pages
   (Playwright) against `npm start`; use `--disable-features=WebRtcHideLocalIpsWithMdns` for local WebRTC in headless runs.

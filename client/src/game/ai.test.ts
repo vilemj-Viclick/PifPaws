@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ANIMAL_R } from './constants';
-import { DIRS, bestShot, isThreatened, muzzle, pickSpot, shotDistance } from './ai';
+import { DIRS, bestShot, gaussian, isThreatened, muzzle, pickSpot, shotDistance } from './ai';
 
 const body = (slot: number, x: number, y: number, facing = 0) => ({ slot, x, y, facing });
 
@@ -26,6 +26,24 @@ describe('bot aiming', () => {
   });
 });
 
+describe('diagonal shooting switch', () => {
+  // target is on the down-right diagonal of the shooter (bullet line offset accounted for roughly)
+  const shooter = body(0, 100, 100);
+  const m = muzzle(shooter, DIRS[1]!);
+  const target = body(1, m.x + 200, m.y + 200);
+
+  it('can aim diagonally when allowed', () => {
+    const shot = bestShot(shooter, [target], { diagonals: true });
+    expect(shot?.angle).toBeCloseTo(DIRS[1]!);
+  });
+
+  it('never aims diagonally when disabled', () => {
+    expect(bestShot(shooter, [target], { diagonals: false })).toBeNull();
+    const straight = bestShot(shooter, [body(1, 100, 112 + 300)], { diagonals: false });
+    expect(straight!.angle).toBeCloseTo(DIRS[2]!);
+  });
+});
+
 describe('bot safety', () => {
   it('detects incoming bullets', () => {
     const me = body(0, 300, 100);
@@ -40,5 +58,19 @@ describe('bot safety', () => {
       const spot = pickSpot(1, [player, body(1, 50, 50)], new Set([0]));
       if (spot) expect(Math.hypot(spot.x - player.x, spot.y - player.y)).toBeGreaterThan(ANIMAL_R * 2 + 80);
     }
+  });
+});
+
+describe('gaussian timing', () => {
+  it('has the requested mean and standard deviation and never goes below the minimum', () => {
+    const n = 20000;
+    const xs = Array.from({ length: n }, () => gaussian(1000, 200, 0));
+    const mean = xs.reduce((a, b) => a + b, 0) / n;
+    const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
+    expect(mean).toBeGreaterThan(980);
+    expect(mean).toBeLessThan(1020);
+    expect(sd).toBeGreaterThan(185);
+    expect(sd).toBeLessThan(215);
+    for (let i = 0; i < 2000; i++) expect(gaussian(100, 500, 50)).toBeGreaterThanOrEqual(50);
   });
 });

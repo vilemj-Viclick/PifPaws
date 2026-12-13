@@ -1,8 +1,20 @@
 import { SPECIES, type GameMsg, type PeerInfo } from '../../../shared/protocol';
-import { DIRS, bestShot, isThreatened, muzzle, pickSpot, sameDir, type Body } from './ai';
+import { allowedDirs, bestShot, gaussian, isThreatened, muzzle, pickSpot, sameDir, type Body } from './ai';
 import {
   ANIMAL_LOOK,
   ANIMAL_R,
+  BOT_AIM_DELAY_MEAN_MS,
+  BOT_AIM_DELAY_SD_MS,
+  BOT_MIN_AIM_DELAY_MS,
+  BOT_MIN_SHOT_GAP_MS,
+  BOT_MIN_TELEPORT_MS,
+  BOT_SHOOTING_RANGE,
+  BOT_SHOT_GAP_MEAN_MS,
+  BOT_SHOT_GAP_SD_MS,
+  BOT_TELEPORT_MEAN_MS,
+  BOT_TELEPORT_SD_MS,
+  BOT_CAN_SHOOT_DIAGONALLY,
+  BOT_DODGE_CHANCE,
   ARENA_H,
   ARENA_W,
   BULLET_R,
@@ -108,6 +120,10 @@ const TOP_MARGIN = ANIMAL_R * 1.6; // ears stick out above the body
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+const BOT_AIM = { diagonals: BOT_CAN_SHOOT_DIAGONALLY, maxRange: BOT_SHOOTING_RANGE };
+const botAimDelay = () => gaussian(BOT_AIM_DELAY_MEAN_MS, BOT_AIM_DELAY_SD_MS, BOT_MIN_AIM_DELAY_MS);
+const botShotGap = () => gaussian(BOT_SHOT_GAP_MEAN_MS, BOT_SHOT_GAP_SD_MS, BOT_MIN_SHOT_GAP_MS);
+const botTeleportGap = () => gaussian(BOT_TELEPORT_MEAN_MS, BOT_TELEPORT_SD_MS, BOT_MIN_TELEPORT_MS);
 const colorOf = (slot: number) => ANIMAL_LOOK[SPECIES[slot]!].color;
 
 function freshAnimal(slot: number): AnimalState {
@@ -223,6 +239,7 @@ export class Game {
         if (!a || a.mine || this.slotOwner[msg.slot] !== from) return;
         if (![msg.x, msg.y, msg.f, msg.a, msg.r, msg.fr].every(finite)) return;
         this.applyRemote(a, msg.x, msg.y, msg.f, msg.a, msg.r, msg.al === 1, now);
+        a.invulnUntil = now + (finite(msg.iv) ? clamp(msg.iv, 0, 10_000) : 0);
         a.frags = Math.max(0, Math.round(msg.fr));
         break;
       }
@@ -232,6 +249,7 @@ export class Game {
           const a = this.animals[n.slot];
           if (!a || a.occupied || ![n.x, n.y, n.f, n.a, n.r].every(finite)) continue;
           this.applyRemote(a, n.x, n.y, n.f, n.a, n.r, n.al === 1, now);
+          a.invulnUntil = now + (finite(n.iv) ? clamp(n.iv, 0, 10_000) : 0);
         }
         break;
       }
@@ -355,6 +373,7 @@ export class Game {
   private fire(a: AnimalState, now: number, cooldown = SHOT_COOLDOWN_MS): void {
     const t = this.timers[a.slot]!;
     t.nextShotAt = now + cooldown;
+    a.invulnUntil = 0; // shooting ends spawn protection
     a.ammo--;
     const m = muzzle(a, a.facing);
     const bullet: Bullet = {
@@ -430,7 +449,7 @@ export class Game {
         const bots = this.animals.filter((a) => !a.occupied);
         if (bots.length) {
           this.net.broadcast(
-            { t: 'n', a: bots.map((a) => ({ slot: a.slot, x: Math.round(a.x * 10) / 10, y: Math.round(a.y * 10) / 10, f: Math.round(a.facing * 100) / 100, a: a.ammo, r: Math.round(a.reload * 100) / 100, al: a.alive ? 1 : 0 })) },
+            { t: 'n', a: bots.map((a) => ({ slot: a.slot, x: Math.round(a.x * 10) / 10, y: Math.round(a.y * 10) / 10, f: Math.round(a.facing * 100) / 100, a: a.ammo, r: Math.round(a.reload * 100) / 100, al: a.alive ? 1 : 0, iv: Math.max(0, Math.round(a.invulnUntil - performance.now())) })) },
             false,
           );
         }
@@ -485,21 +504,21 @@ export class Game {
   private brain(slot: number, now: number): Brain {
     let b = this.brains.get(slot);
     if (!b) {
-      b = { nextTpAt: now + rand(800, 3500), fireAt: 0, nextReactAt: 0, nextLookAt: 0, minTpAt: 0 };
+      b = { nextTpAt: now + botTeleportGap() * 0.6, fireAt: 0, nextReactAt: 0, nextLookAt: 0, minTpAt: 0 };
       this.brains.set(slot, b);
     }
     return b;
   }
 
   private botTeleport(a: AnimalState, brain: Brain, now: number): void {
-    const spot = pickSpot(a.slot, this.bodies(a.slot), this.playerSlots());
-    brain.nextTpAt = now + rand(1500, 5000); // every bot has its own rhythm
+    const spot = pickSpot(a.slot, this.bodies(a.slot), this.playerSlots(), Math.random, { ...BOT_AIM, attackBias: 4 });
+    brain.nextTpAt = now + botTeleportGap(); // every bot has its own rhythm
     brain.minTpAt = now + 700;
     if (!spot) return;
     this.startTeleport(a, spot.x, spot.y, true, now);
-    const shot = bestShot(a, this.bodies(a.slot));
+    const shot = bestShot(a, this.bodies(a.slot), BOT_AIM);
     if (shot) a.facing = shot.angle;
-    brain.fireAt = now + rand(350, 650);
+    brain.fireAt = now + botAimDelay();
   }
 
   private updateBot(a: AnimalState, now: number): void {
@@ -509,7 +528,7 @@ export class Game {
     if (!a.alive) {
       if (t.respawnAt <= a.deadAt) t.respawnAt = a.deadAt + RESPAWN_MS; // e.g. a new leader inherits a dead bot
       if (now >= t.respawnAt) {
-        const spot = pickSpot(a.slot, this.bodies(a.slot), this.playerSlots());
+        const spot = pickSpot(a.slot, this.bodies(a.slot), this.playerSlots(), Math.random, { ...BOT_AIM, attackBias: 4 });
         if (spot) {
           a.alive = true;
           a.invulnUntil = now + INVULN_MS;
@@ -523,25 +542,26 @@ export class Game {
     // dodge: an incoming bullet makes the bot hop away
     if (now >= brain.nextReactAt) {
       brain.nextReactAt = now + 120;
-      if (now >= brain.minTpAt && isThreatened(a, this.bullets) && Math.random() < 0.55) return this.botTeleport(a, brain, now);
+      if (now >= brain.minTpAt && isThreatened(a, this.bullets) && Math.random() < BOT_DODGE_CHANCE) return this.botTeleport(a, brain, now);
     }
     if (now >= brain.nextTpAt) return this.botTeleport(a, brain, now);
 
     const targets = this.bodies(a.slot);
-    const shot = bestShot(a, targets);
+    const shot = bestShot(a, targets, BOT_AIM);
     if (shot) {
       // turn on the spot, take a moment to aim, then shoot
       if (!sameDir(a.facing, shot.angle)) {
         a.facing = shot.angle;
-        brain.fireAt = now + rand(200, 500);
+        brain.fireAt = now + botAimDelay();
       }
-      if (now >= brain.fireAt && this.canFire(a, now)) this.fire(a, now, rand(280, 520));
+      if (now >= brain.fireAt && this.canFire(a, now)) this.fire(a, now, botShotGap());
     } else if (now >= brain.nextLookAt) {
       brain.nextLookAt = now + rand(600, 1800);
       const near = targets.sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0];
       if (near) {
         const want = Math.atan2(near.y - a.y, near.x - a.x);
-        a.facing = DIRS.reduce((best, d) => (Math.abs(Math.atan2(Math.sin(d - want), Math.cos(d - want))) < Math.abs(Math.atan2(Math.sin(best - want), Math.cos(best - want))) ? d : best), DIRS[0]!);
+        const dirs = allowedDirs(BOT_AIM.diagonals);
+        a.facing = dirs.reduce((best, d) => (Math.abs(Math.atan2(Math.sin(d - want), Math.cos(d - want))) < Math.abs(Math.atan2(Math.sin(best - want), Math.cos(best - want))) ? d : best), dirs[0]!);
       }
     }
   }
@@ -551,7 +571,7 @@ export class Game {
       {
         t: 's', slot: me.slot, x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10,
         f: Math.round(me.facing * 100) / 100, a: me.ammo, r: Math.round(me.reload * 100) / 100,
-        al: me.alive ? 1 : 0, fr: me.frags,
+        al: me.alive ? 1 : 0, iv: Math.max(0, Math.round(me.invulnUntil - performance.now())), fr: me.frags,
       },
       reliable,
     );

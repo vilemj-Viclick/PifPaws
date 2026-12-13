@@ -1,5 +1,6 @@
 import {
   ANIMAL_R,
+  BOT_CAN_SHOOT_DIAGONALLY,
   ARENA_H,
   ARENA_W,
   BULLET_R,
@@ -21,6 +22,14 @@ export const DIRS: readonly number[] = [
   [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1],
 ].map(([x, y]) => Math.atan2(y!, x!));
 
+/** Facing directions available for shooting (all 8, or only the 4 straight ones). */
+export const allowedDirs = (diagonals: boolean): readonly number[] => (diagonals ? DIRS : DIRS.filter((_, i) => i % 2 === 0));
+
+export interface AimOpts {
+  diagonals?: boolean;
+  maxRange?: number;
+}
+
 export const sameDir = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 1e-4;
 
 /** Where a bullet leaves the blaster: ahead of the body and offset to the animal's right. */
@@ -41,12 +50,16 @@ export function shotDistance(shooter: { x: number; y: number }, facing: number, 
 }
 
 /** Best direction to turn to and shoot from where `self` stands: the nearest target it can actually hit. */
-export function bestShot(self: Body, others: readonly Body[]): { angle: number; target: Body; dist: number } | null {
+export function bestShot(
+  self: Body,
+  others: readonly Body[],
+  { diagonals = BOT_CAN_SHOOT_DIAGONALLY, maxRange = MAX_SHOT_RANGE }: AimOpts = {},
+): { angle: number; target: Body; dist: number } | null {
   let best: { angle: number; target: Body; dist: number } | null = null;
   for (const t of others) {
-    for (const angle of DIRS) {
+    for (const angle of allowedDirs(diagonals)) {
       const dist = shotDistance(self, angle, t);
-      if (dist !== null && dist <= MAX_SHOT_RANGE && (!best || dist < best.dist)) best = { angle, target: t, dist };
+      if (dist !== null && dist <= maxRange && (!best || dist < best.dist)) best = { angle, target: t, dist };
     }
   }
   return best;
@@ -86,6 +99,7 @@ export function pickSpot(
   bodies: readonly Body[],
   playerSlots: ReadonlySet<number>,
   rnd: () => number = Math.random,
+  { diagonals = BOT_CAN_SHOOT_DIAGONALLY, maxRange = MAX_SHOT_RANGE, attackBias = 4 }: AimOpts & { attackBias?: number } = {},
 ): { x: number; y: number } | null {
   const others = bodies.filter((b) => b.slot !== slot);
   const mx = ANIMAL_R + 16;
@@ -95,7 +109,7 @@ export function pickSpot(
     const c = { x: mx + rnd() * (ARENA_W - 2 * mx), y: mx + rnd() * (ARENA_H - 2 * mx) };
     if (others.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < (playerSlots.has(o.slot) ? SPAWN_CLEAR_PLAYER : SPAWN_CLEAR))) continue;
     let score = rnd() * 1.5;
-    if (bestShot({ slot, ...c, facing: 0 }, others)) score += 4;
+    if (bestShot({ slot, ...c, facing: 0 }, others, { diagonals, maxRange })) score += attackBias;
     for (const o of others) {
       const d = shotDistance(o, o.facing, c);
       if (d !== null && d < MAX_SHOT_RANGE) score -= 5;
@@ -106,4 +120,12 @@ export function pickSpot(
     }
   }
   return best;
+}
+
+/** Normally distributed random number (Box-Muller), clamped to at least `min`. */
+export function gaussian(mean: number, sd: number, min = 0, rnd: () => number = Math.random): number {
+  const u = 1 - rnd(); // (0, 1]
+  const v = rnd();
+  const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  return Math.max(min, mean + z * sd);
 }

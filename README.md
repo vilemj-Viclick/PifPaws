@@ -25,6 +25,11 @@ art (all drawn in code, no image assets).
 
 Your own status tile is always first (bottom-left) and larger. It shows frags and clip ammo, or the reload animation.
 
+## Tweaking the game
+
+All gameplay knobs (move speed, turn delay, clip size, reload time, bullet speed, respawn and spawn-protection time, bot timing,
+whether bots may shoot diagonally, ...) live in [`client/src/game/tweaks.ts`](client/src/game/tweaks.ts), each with a comment.
+
 ## Running
 
 Requires Node.js 20+.
