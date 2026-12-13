@@ -11,8 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # test the PR head itself (the synthetic merge ref is not always fetchable)
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Check out the branch by name: this repository uses 64-character (SHA-256) commit ids, which
+          # actions/checkout cannot fetch by id, so neither the PR merge ref nor the head sha works.
+          ref: ${{ github.head_ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
