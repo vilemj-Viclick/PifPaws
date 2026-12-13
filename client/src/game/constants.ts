@@ -9,6 +9,8 @@ export const MOVE_SPEED = 200; // px/s
 export const CLIP_SIZE = 6;
 export const RELOAD_MS = 1500;
 export const SHOT_COOLDOWN_MS = 170;
+/** A Space press made slightly before the gun is ready still fires. */
+export const FIRE_BUFFER_MS = 120;
 export const RESPAWN_MS = 2000;
 export const INVULN_MS = 1500;
 export const STATE_HZ = 20;

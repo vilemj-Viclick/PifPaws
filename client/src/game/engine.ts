@@ -14,6 +14,7 @@ import {
   RESPAWN_MS,
   SHOT_COOLDOWN_MS,
   STATE_HZ,
+  FIRE_BUFFER_MS,
   TELEPORT_MS,
   TURN_LOCK_MS,
 } from './constants';
@@ -145,6 +146,7 @@ export class Game {
   private hudAcc = 0;
   private bulletSeq = 0;
   private turnLockUntil = 0;
+  private firePressedAt: number | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -158,6 +160,11 @@ export class Game {
     if (!ctx) throw new Error('2D canvas unavailable');
     ctx.scale(dpr, dpr);
     this.ctx = ctx;
+  }
+
+  /** Call on each fresh Space key press (not on key repeat). */
+  pressFire(): void {
+    if (this.mySlot !== null) this.firePressedAt = performance.now();
   }
 
   start(): void {
@@ -463,7 +470,14 @@ export class Game {
     }
     me.tx = me.x;
     me.ty = me.y;
-    if (this.keys.fire && this.canFire(me, now)) this.fire(me, now);
+    // one bullet per key press (holding Space does not auto-fire); a press is buffered briefly
+    if (this.firePressedAt !== null) {
+      if (now - this.firePressedAt > FIRE_BUFFER_MS) this.firePressedAt = null;
+      else if (this.canFire(me, now)) {
+        this.firePressedAt = null;
+        this.fire(me, now);
+      }
+    }
   }
 
   // ---- bots (leader only) ----

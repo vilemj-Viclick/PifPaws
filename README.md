@@ -21,7 +21,7 @@ art (all drawn in code, no image assets).
 | Key | Action |
 | --- | --- |
 | Arrow keys | Tap to turn on the spot, hold to walk |
-| Space | Shoot (6-shot clip, then a reload) |
+| Space | Shoot, one bullet per press (6-shot clip, then a reload) |
 
 Your own status tile is always first (bottom-left) and larger. It shows frags and clip ammo, or the reload animation.
 

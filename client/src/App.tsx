@@ -46,6 +46,10 @@ export function App() {
       const k = KEY_MAP[e.code];
       if (!k || game.mySlot === null) return;
       e.preventDefault();
+      if (k === 'fire') {
+        if (down && !e.repeat) game.pressFire();
+        return;
+      }
       game.keys[k] = down;
     };
     const kd = onKey(true);
