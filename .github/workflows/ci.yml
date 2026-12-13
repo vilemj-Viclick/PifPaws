@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck (client + server)
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build (server compiled to plain JS + client bundle)
+        run: npm run build
+      - name: Smoke test the compiled server with plain node
+        run: |
+          PORT=8123 node server/dist/server/src/index.js &
+          sleep 2
+          curl -fsS http://localhost:8123/ | grep -q '<div id="root">'
+          kill %1

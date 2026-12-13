@@ -46,7 +46,7 @@ npm run build
 npm start            # open http://localhost:8080  (PORT env var to change)
 ```
 
-Other scripts: `npm run typecheck`, `npm test`.
+Other scripts: `npm run typecheck`, `npm test`. CI (`.github/workflows/ci.yml`) runs install, typecheck, tests, build and a smoke test of the compiled server on every PR.
 
 Open the page in two or more browser tabs to try multiplayer locally.
 
