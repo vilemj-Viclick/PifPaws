@@ -106,7 +106,10 @@ export interface Net {
   send(to: number, msg: GameMsg, reliable: boolean): void;
 }
 
-export type HudSnapshot = Pick<AnimalState, 'slot' | 'occupied' | 'mine' | 'ammo' | 'reload' | 'frags' | 'alive'>[];
+export type HudSnapshot = (Pick<AnimalState, 'slot' | 'occupied' | 'mine' | 'ammo' | 'reload' | 'frags' | 'alive'> & {
+  /** this player's browser is the current hit authority ("server") */
+  authority: boolean;
+})[];
 
 const CORNERS = [
   { x: 80, y: 80 },
@@ -609,7 +612,12 @@ export class Game {
     this.judge.prune(now);
     if (now - this.lastHudAt >= 66) {
       this.lastHudAt = now;
-      this.onHud(this.animals.map(({ slot, occupied, mine, ammo, reload, frags, alive }) => ({ slot, occupied, mine, ammo, reload, frags, alive })));
+      this.onHud(
+        this.animals.map(({ slot, occupied, mine, ammo, reload, frags, alive }) => ({
+          slot, occupied, mine, ammo, reload, frags, alive,
+          authority: this.authId !== null && this.slotOwner[slot] === this.authId,
+        })),
+      );
     }
   }
 
