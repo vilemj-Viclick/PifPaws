@@ -1,0 +1,24 @@
+{
+  "name": "pifpaws",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PifPaws - a tiny browser arena shooter with cute animals and peer-to-peer WebRTC multiplayer",
+  "license": "MIT",
+  "workspaces": ["client", "server"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "npm run build:server && concurrently -n tsc,server,vite -c gray,blue,green \"npm:dev:server:tsc\" \"npm:dev:server:run\" \"npm:dev:client\"",
+    "dev:server:tsc": "npm run -w server build -- --watch --preserveWatchOutput",
+    "dev:server:run": "npm run -w server dev",
+    "dev:client": "npm run -w client dev",
+    "build": "npm run build:server && npm run build:client",
+    "build:server": "npm run -w server build",
+    "build:client": "npm run -w client build",
+    "start": "npm run -w server start",
+    "typecheck": "npm run -w server typecheck && npm run -w client typecheck",
+    "test": "npm run -w client test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
+  }
+}

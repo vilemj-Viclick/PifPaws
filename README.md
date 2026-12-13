@@ -1,1 +1,70 @@
 # PifPaws
+
+A tiny browser arena shooter starring four cute animals - a **frog**, a **cat**, a **squirrel** and a **hedgehog**.
+Open the page, watch the arena, click **Join** and start shooting. Up to four people play at once; everyone else spectates.
+
+Inspired by the *gameplay feel* of classic top-down-ish arena shooters, but PifPaws is its own game: original name, characters and
+art (all drawn in code, no image assets).
+
+## How it works
+
+- **Frontend**: React + TypeScript + Vite, rendering on a `<canvas>`.
+- **Server**: a very small Node.js signaling server (TypeScript compiled to plain JS, uses `ws`). It hands out player slots and relays
+  WebRTC offers/answers/ICE. It also serves the built client in production.
+- **Multiplayer**: full-mesh WebRTC data channels. There is no host: each player owns their animal, bullets are simulated on every
+  client, and the victim's client decides if it was hit. If the first player (or anyone) leaves, the rest keep playing, and new people
+  can still join because the server only brokers connections.
+- Animals nobody controls are **bots**: they teleport (animated) at their own irregular pace to spots where they can shoot or stay out of the line of fire, turn in place and shoot, and can be shot. One client (the lowest id, so it hands over automatically) simulates them for everyone.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| Arrow keys | Tap to turn on the spot, hold to walk |
+| Esc | Leave the arena (back to spectating) |
+| Space | Shoot, one bullet per press (6-shot clip, then a reload) |
+
+Your own status tile is always first (bottom-left) and larger. It shows frags and clip ammo, or the reload animation.
+
+## Tweaking the game
+
+All gameplay knobs (move speed, turn delay, clip size, reload time, bullet speed, respawn and spawn-protection time, bot timing,
+whether bots may shoot diagonally, ...) live in [`client/src/game/tweaks.ts`](client/src/game/tweaks.ts), each with a comment.
+
+## Running
+
+Requires Node.js 20+.
+
+```bash
+npm install
+
+# development: server (auto rebuild + restart) on :8080, Vite on :5173
+npm run dev          # open http://localhost:5173
+
+# production-style: one process serves the client and the signaling
+npm run build
+npm start            # open http://localhost:8080  (PORT env var to change)
+```
+
+Other scripts: `npm run typecheck`, `npm test`. CI (`.github/workflows/ci.yml`) runs install, typecheck, tests, build and a smoke test of the compiled server on every PR.
+
+Open the page in two or more browser tabs to try multiplayer locally.
+
+## Deploying / networking notes
+
+- Players connect via a public STUN server (`stun:stun.l.google.com:19302`). Strict NATs may need a TURN server; add one in
+  `client/src/net/mesh.ts` (`RTC_CONFIG`).
+- Serve over HTTPS in production (the client automatically uses `wss://`).
+- Cheating is not a goal of this version: clients are trusted.
+
+## Project layout
+
+```
+client/   React + Vite frontend (src/game: simulation, drawing; src/net: WebRTC mesh; src/components: HUD)
+server/   Node signaling server (src/index.ts) -> compiled to server/dist
+shared/   Wire-protocol types used by both sides
+```
+
+## License
+
+MIT

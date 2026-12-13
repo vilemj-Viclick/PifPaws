@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout cannot handle this repository: it uses SHA-256 object ids and the action
+      # always initialises a SHA-1 repo ("mismatched algorithms"). A plain clone detects the format.
+      - name: Check out the branch
+        env:
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth=1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck (client + server)
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build (server compiled to plain JS + client bundle)
+        run: npm run build
+      - name: Smoke test the compiled server with plain node
+        run: |
+          PORT=8123 node server/dist/server/src/index.js &
+          sleep 2
+          curl -fsS http://localhost:8123/ | grep -q '<div id="root">'
+          kill %1
