@@ -4,7 +4,7 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
 
 ## Hard rules
 - **Original IP only.** The gameplay is inspired by Bulánci, but never copy or reference its name, characters, art, sounds or level
-  designs. All art is procedural canvas drawing (`client/src/game/draw.ts`); do not add assets taken from elsewhere.
+  designs. All art is procedural canvas drawing (`client/src/game/draw.ts`); do not add assets taken from elsewhere (sound files: see Sound).
 - Stack: React + TypeScript (strict) on the client; Node.js signaling server written in TypeScript that is **compiled to plain JS** and
   runs with just `node` (no tsx/ts-node in production).
 - The animals and their distinct colours are fixed: slot 0 frog (green), 1 cat (violet), 2 squirrel (red-orange), 3 hedgehog (grey-brown).
@@ -37,7 +37,7 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
   see `Game.handleMessage`.
 
 ## Sound
-- All sounds are synthesised in `client/src/game/audio.ts` (WebAudio, `Sfx`); never add audio files. Variants rotate round-robin per kind. The context is created on the first user gesture. Engine plays sounds only for fresh events in a visible tab (`Game.fresh`), so a catching-up tab stays silent. Levels live in `tweaks.ts` (`SOUND_*`).
+- `client/src/game/audio.ts` (`Sfx`). Recorded/generated files in `client/public/sounds/` (listed in `manifest.json`) are used when present; every kind without files falls back to the WebAudio-synthesised sounds, so the game always works. Only add files that are our own generations or CC0 and record each in `client/public/sounds/CREDITS.md` (never copy sounds from Bulánci or other games). Variants rotate round-robin per kind. The AudioContext is created on the first user gesture. The engine plays sounds only for fresh events in a visible tab (`Game.fresh`), so a catching-up tab stays silent. Levels live in `tweaks.ts` (`SOUND_*`).
 
 ## Layout
 - `client/src/game/` constants/tweaks, engine (simulation, network handling, render), judge (bullets + hit authority), authority (election), draw (animals), ai (bot aiming/teleport spots)

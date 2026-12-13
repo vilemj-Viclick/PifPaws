@@ -1,6 +1,7 @@
 /**
- * Sound effects, synthesised with the Web Audio API. There are no audio files: every sound is
- * generated from oscillators and filtered noise, so nothing is copyrighted and nothing is downloaded.
+ * Sound effects. Recorded/generated files in `client/public/sounds/` (listed in its `manifest.json`) are used
+ * when present. Every kind without files falls back to a sound synthesised with the Web Audio API
+ * (oscillators and filtered noise), so the game always has sound and nothing is needed to run it.
  *
  * Each category has several variations which are cycled through (not picked at random), so two
  * consecutive shots, deaths, ... never sound identical.
@@ -263,6 +264,8 @@ const CATEGORY_GAIN: Record<SoundKind, number> = {
 const MIN_GAP_MS = 25;
 const MAX_VOICES = 24;
 const STORAGE_KEY = 'pifpaws.sound';
+const SOUND_DIR = `${import.meta.env.BASE_URL}sounds/`;
+const KINDS: SoundKind[] = ['shot', 'teleport', 'death', 'spawn', 'empty', 'reload'];
 
 export interface PlayOpts {
   /** arena x of the sound, for stereo panning */
@@ -281,6 +284,9 @@ export class Sfx {
   private idx: Record<SoundKind, number> = { shot: 0, teleport: 0, death: 0, spawn: 0, empty: 0, reload: 0 };
   private lastAt: Record<SoundKind, number> = { shot: 0, teleport: 0, death: 0, spawn: 0, empty: 0, reload: 0 };
   private active = 0;
+  /** decoded files per kind (empty: use the synthesised sounds) */
+  private files: Record<SoundKind, AudioBuffer[]> = { shot: [], teleport: [], death: [], spawn: [], empty: [], reload: [] };
+  private loading = false;
   private listeners = new Set<() => void>();
   volume = SOUND_DEFAULT_VOLUME;
   muted = SOUND_DEFAULT_MUTED;
@@ -308,8 +314,46 @@ export class Sfx {
       this.master.connect(comp);
       comp.connect(this.ctx.destination);
       this.applyVolume();
+      void this.loadFiles();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  /** Fetch `sounds/manifest.json` ({ "shot": ["shot-1.ogg", ...], ... }) and decode the files. Anything missing keeps the synth. */
+  private async loadFiles(): Promise<void> {
+    const ctx = this.ctx;
+    if (!ctx || this.loading) return;
+    this.loading = true;
+    try {
+      const res = await fetch(`${SOUND_DIR}manifest.json`);
+      if (!res.ok) return;
+      const manifest = (await res.json()) as Partial<Record<SoundKind, unknown>>;
+      await Promise.all(
+        KINDS.map(async (kind) => {
+          const names = manifest[kind];
+          if (!Array.isArray(names)) return;
+          const decoded = await Promise.all(
+            names.filter((n): n is string => typeof n === 'string' && !n.includes('..')).map(async (n) => {
+              try {
+                const r = await fetch(SOUND_DIR + n);
+                if (!r.ok) return null;
+                return await ctx.decodeAudioData(await r.arrayBuffer());
+              } catch {
+                return null; // not an audio file / unsupported: skip it
+              }
+            }),
+          );
+          this.files[kind] = decoded.filter((b): b is AudioBuffer => b !== null);
+        }),
+      );
+    } catch {
+      /* no manifest: synthesised sounds only */
+    }
+  }
+
+  /** How many recorded files are loaded for a kind (0: the synthesised sounds are used). */
+  fileCount(kind: SoundKind): number {
+    return this.files[kind].length;
   }
 
   subscribe(fn: () => void): () => void {
@@ -347,8 +391,10 @@ export class Sfx {
     const now = performance.now();
     if (now - this.lastAt[kind] < MIN_GAP_MS || this.active >= MAX_VOICES) return;
     this.lastAt[kind] = now;
+    const recorded = this.files[kind];
     const variants = BANK[kind];
-    const synth = variants[this.idx[kind] % variants.length]!;
+    const n = recorded.length || variants.length;
+    const pick = this.idx[kind] % n;
     this.idx[kind]++; // rotate through the variations
     const t = ctx.currentTime + 0.005;
     const voice = ctx.createGain();
@@ -358,9 +404,20 @@ export class Sfx {
     if (o.toX !== undefined) pan.pan.linearRampToValueAtTime(panOf(o.toX), t + 0.2);
     voice.connect(pan);
     pan.connect(this.master);
-    synth(ctx, voice, t);
+    let ms = LENGTH_MS[kind];
+    if (recorded.length) {
+      const buf = recorded[pick]!;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = jit(); // slight pitch variation, like the synthesised ones
+      src.connect(voice);
+      src.start(t);
+      ms = buf.duration * 1000 + 50;
+    } else {
+      variants[pick]!(ctx, voice, t);
+    }
     this.active++;
-    setTimeout(() => this.active--, LENGTH_MS[kind]);
+    setTimeout(() => this.active--, ms);
   }
 
   /**
