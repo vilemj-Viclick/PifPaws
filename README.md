@@ -14,13 +14,13 @@ art (all drawn in code, no image assets).
 - **Multiplayer**: full-mesh WebRTC data channels. There is no host: each player owns their animal, bullets are simulated on every
   client, and the victim's client decides if it was hit. If the first player (or anyone) leaves, the rest keep playing, and new people
   can still join because the server only brokers connections.
-- Animals nobody controls don't walk; they **teleport** (animated) to deterministic spots, so every client sees the same thing.
+- Animals nobody controls are **bots**: they teleport (animated) at their own irregular pace to spots where they can shoot or stay out of the line of fire, turn in place and shoot, and can be shot. One client (the lowest id, so it hands over automatically) simulates them for everyone.
 
 ## Controls
 
 | Key | Action |
 | --- | --- |
-| Arrow keys | Move |
+| Arrow keys | Tap to turn on the spot, hold to walk |
 | Space | Shoot (6-shot clip, then a reload) |
 
 Your own status tile is always first (bottom-left) and larger. It shows frags and clip ammo, or the reload animation.

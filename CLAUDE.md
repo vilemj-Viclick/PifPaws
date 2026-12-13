@@ -15,13 +15,17 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
   state that only one peer owns. Each player is authoritative for their own animal/ammo/frags; bullets are events simulated locally on
   every client; the victim's client reports hits (`h`).
 - The server only does roster + slot assignment + signaling relay. Never route game traffic through it.
-- Unplayed animals are NPCs that teleport; their position is a pure function of wall-clock time (`game/npc.ts`) so all clients agree.
+- Unplayed animals are **bots** (teleport, turn in place, shoot, can be shot, never land on/next to a player). The *leader*
+  (connected client with the lowest peer id) simulates them (`game/ai.ts` + `Game.updateBot`) and streams `n` messages; leadership
+  migrates automatically when the leader leaves. Animals are solid (`Game.separate`).
+- Movement: pressing a direction first turns the animal in place; it walks only when already facing that way or after
+  `TURN_LOCK_MS` of holding. The blaster sits off-centre (`GUN_OFFSET`), bullets fly along that offset line.
 - Wire types live in `shared/protocol.ts` (types/constants only, imported by both sides). Change them in one place.
 - Data channels are pre-negotiated: id 0 `events` (reliable), id 1 `state` (unreliable, 20 Hz).
 - Validate every incoming network message (slot ownership, finite numbers, bullet speed) - see `Game.handleMessage`.
 
 ## Layout
-- `client/src/game/` constants, engine (simulation + render loop), draw (animals), npc
+- `client/src/game/` constants, engine (simulation + render loop), draw (animals), ai (bot aiming/teleport spots)
 - `client/src/net/mesh.ts` signaling WebSocket + RTCPeerConnection mesh
 - `client/src/components/Hud.tsx` status tiles (own tile first and bigger)
 - `server/src/index.ts` signaling + static hosting; compiled to `server/dist/server/src/index.js`
@@ -38,4 +42,4 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
   (Playwright) against `npm start`; use `--disable-features=WebRtcHideLocalIpsWithMdns` for local WebRTC in headless runs.
 
 ## Ideas not done yet
-Weapon pickups, obstacles/maps, bot opponents, hittable NPCs, TURN server config, mobile touch controls, sound.
+Weapon pickups, obstacles/maps, bot opponents, TURN server config, mobile touch controls, sound.

@@ -1,5 +1,5 @@
 import type { Species } from '../../../shared/protocol';
-import { ANIMAL_LOOK } from './constants';
+import { ANIMAL_LOOK, ANIMAL_R, GUN_OFFSET } from './constants';
 
 export interface DrawOpts {
   scale?: number;
@@ -120,19 +120,27 @@ export function drawAnimal(
   ctx.ellipse(0, r * 0.42, r * 0.62, r * 0.46, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // --- blaster ---
+  // --- blaster, held off-centre on the animal's right-hand side ---
   if (gun) {
     ctx.save();
     ctx.rotate(facing);
+    ctx.translate(0, GUN_OFFSET * (r / ANIMAL_R));
     ctx.fillStyle = '#3a3f4b';
     ctx.strokeStyle = '#1b1e26';
     ctx.lineWidth = lw * 0.8;
     ctx.beginPath();
-    ctx.roundRect(r * 0.5, -r * 0.16, r * 0.95, r * 0.32, r * 0.1);
+    ctx.roundRect(r * 0.2, -r * 0.16, r * 1.1, r * 0.32, r * 0.1);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#ffcf33';
-    ctx.fillRect(r * 0.62, -r * 0.08, r * 0.14, r * 0.16);
+    ctx.fillRect(r * 0.4, -r * 0.08, r * 0.14, r * 0.16);
+    // little paw gripping it
+    ctx.fillStyle = look.color;
+    ctx.strokeStyle = look.dark;
+    ctx.lineWidth = lw * 0.7;
+    circle(ctx, r * 0.35, -r * 0.02, r * 0.2);
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 

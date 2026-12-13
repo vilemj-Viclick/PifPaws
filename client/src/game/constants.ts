@@ -12,9 +12,15 @@ export const SHOT_COOLDOWN_MS = 170;
 export const RESPAWN_MS = 2000;
 export const INVULN_MS = 1500;
 export const STATE_HZ = 20;
-/** Unplayed animals teleport to a new spot every NPC_PERIOD_MS. */
-export const NPC_PERIOD_MS = 3200;
-export const NPC_TELEPORT_MS = 450;
+/** The blaster is held to the animal's right: bullets fly along a line this far off-centre. */
+export const GUN_OFFSET = ANIMAL_R * 0.55;
+/** After turning to a new direction the animal stays put this long; a quick tap only turns it. */
+export const TURN_LOCK_MS = 130;
+export const MAX_SHOT_RANGE = 650;
+export const TELEPORT_MS = 450;
+/** Minimum gap between an arriving bot and any other animal (players get extra room). */
+export const SPAWN_CLEAR = ANIMAL_R * 2 + 36;
+export const SPAWN_CLEAR_PLAYER = ANIMAL_R * 2 + 90;
 
 export interface AnimalLook {
   name: string;

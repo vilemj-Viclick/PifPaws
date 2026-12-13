@@ -63,6 +63,11 @@ export type GameMsg =
       /** frags scored by this player */
       fr: number;
     }
+  /**
+   * State of all bot animals (slots nobody controls), sent by the "leader"
+   * (the connected client with the lowest id) so bots behave identically for everyone.
+   */
+  | { t: 'n'; a: { slot: number; x: number; y: number; f: number; a: number; r: number; al: 0 | 1 }[] }
   /** A bullet was fired. Every client simulates it locally. */
   | { t: 'b'; id: string; slot: number; x: number; y: number; vx: number; vy: number }
   /** The victim's client reports a hit on its own animal. */

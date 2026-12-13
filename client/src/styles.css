@@ -35,7 +35,7 @@ button.ghost { background: transparent; color: #eef1f7; border: 1px solid #556; 
   background: #2a3348; border: 2px solid transparent; border-bottom: 4px solid var(--accent); min-width: 0; flex: 1;
 }
 .tile.mine { flex: 1.4; border-color: var(--accent); background: #323d58; }
-.tile.npc { opacity: 0.5; }
+.tile.npc { opacity: 0.85; }
 .tile.dead { filter: grayscale(0.8); }
 .tile canvas { flex: none; }
 .info { min-width: 0; }

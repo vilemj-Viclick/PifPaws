@@ -40,10 +40,11 @@ export function Hud({ snapshot }: { snapshot: HudSnapshot }) {
             <div className="info">
               <div className="name">
                 {look.name}
-                <span className="tag">{a.mine ? 'you' : a.occupied ? 'player' : 'free'}</span>
+                <span className="tag">{a.mine ? 'you' : a.occupied ? 'player' : 'bot'}</span>
               </div>
-              <div className="frags">★ {a.frags}</div>
-              {a.occupied && (
+              {a.occupied && <div className="frags">★ {a.frags}</div>}
+              {(
+
                 <div className="ammo">
                   {reloading ? (
                     <div className="reload" title="Reloading">
