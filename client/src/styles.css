@@ -58,3 +58,5 @@ button.ghost { background: transparent; color: #eef1f7; border: 1px solid #556; 
 .tag.link.relayed { color: #ffb347; border-color: #8a5a1c; }
 .tag.link.connecting { color: #9fb4ff; border-color: #44508a; }
 .tag.auth { color: #ffd23f; border-color: #8a7420; }
+header .sound { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+header .sound input { width: 90px; accent-color: #8bd17c; }

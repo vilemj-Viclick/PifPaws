@@ -33,6 +33,7 @@ import {
   TURN_LOCK_MS,
 } from './constants';
 import { drawAnimal, drawPoof } from './draw';
+import { sfx } from './audio';
 import { Judge, bulletPos, type Death } from './judge';
 
 export interface AnimalState {
@@ -366,6 +367,7 @@ export class Game {
         const ts = Math.min(msg.ts, now);
         if (ts < now - 4000) return;
         this.judge.addBullet(msg.id, msg.slot, msg.x, msg.y, msg.vx, msg.vy, ts);
+        if (this.fresh(ts)) sfx.play('shot', { x: msg.x, own: false });
         break;
       }
       case 'd': {
@@ -403,11 +405,12 @@ export class Game {
     const late = this.judge.addSample(a.slot, { ts, x: nx, y: ny, alive, ivUntil: ts + ivMs }, this.isAuthority);
     this.publish(late);
     if (ts < a.stateTs) return; // an older packet that arrived late
+    const known = a.stateTs > -1e8; // the first state of a newly met animal is silent
     a.stateTs = ts;
     if (alive && !a.alive) {
-      this.startTeleport(a, nx, ny, false, ts);
+      this.startTeleport(a, nx, ny, false, ts, known);
     } else if (alive && !a.occupied && Math.hypot(nx - a.x, ny - a.y) > 60) {
-      this.startTeleport(a, nx, ny, true, ts);
+      this.startTeleport(a, nx, ny, true, ts, known);
     } else {
       a.tx = nx;
       a.ty = ny;
@@ -442,6 +445,7 @@ export class Game {
       v.x = v.tx = d.x;
       v.y = v.ty = d.y;
       this.addDeathEffect(v);
+      if (this.fresh(d.ts, 1000)) sfx.play('death', { x: d.x, own: v.mine });
     }
     const killer = this.animals[d.killer];
     if (killer?.mine && d.victim !== d.killer) killer.frags++;
@@ -453,7 +457,16 @@ export class Game {
     return this.animals.filter((a) => a.alive && a.slot !== except).map((a) => ({ slot: a.slot, x: a.x, y: a.y, facing: a.facing }));
   }
 
-  private startTeleport(a: AnimalState, nx: number, ny: number, showFrom: boolean, t: number): void {
+  /** Only sounds for things that just happened and while the tab is visible (a catching-up tab stays quiet). */
+  private fresh(ts: number, tol = 500): boolean {
+    return !document.hidden && this.now() - ts < tol;
+  }
+
+  private startTeleport(a: AnimalState, nx: number, ny: number, showFrom: boolean, t: number, sound = true): void {
+    if (sound && this.fresh(t)) {
+      if (showFrom) sfx.play('teleport', { x: a.x, toX: nx, own: a.mine });
+      else sfx.play('spawn', { x: nx, own: a.mine });
+    }
     a.tpFrom = showFrom ? { x: a.x, y: a.y } : null;
     a.tpStart = t;
     a.x = a.tx = nx;
@@ -517,6 +530,7 @@ export class Game {
     const vx = Math.cos(a.facing) * BULLET_SPEED;
     const vy = Math.sin(a.facing) * BULLET_SPEED;
     this.judge.addBullet(id, a.slot, m.x, m.y, vx, vy, t);
+    if (this.fresh(t)) sfx.play('shot', { x: m.x, own: a.mine });
     // everything a remote simulation needs: origin, velocity and the timestamp of the shot
     this.net.broadcast({ t: 'b', ts: t, id, slot: a.slot, x: m.x, y: m.y, vx, vy }, true);
     if (a.ammo === 0) {

@@ -36,6 +36,9 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
 - Validate every incoming network message (slot ownership, only the authority may send `d`/`n`/bot `b`, finite numbers, bullet speed) -
   see `Game.handleMessage`.
 
+## Sound
+- All sounds are synthesised in `client/src/game/audio.ts` (WebAudio, `Sfx`); never add audio files. Variants rotate round-robin per kind. The context is created on the first user gesture. Engine plays sounds only for fresh events in a visible tab (`Game.fresh`), so a catching-up tab stays silent. Levels live in `tweaks.ts` (`SOUND_*`).
+
 ## Layout
 - `client/src/game/` constants/tweaks, engine (simulation, network handling, render), judge (bullets + hit authority), authority (election), draw (animals), ai (bot aiming/teleport spots)
 - `client/src/net/mesh.ts` signaling WebSocket + RTCPeerConnection mesh + relay fallback; `client/src/net/clock.ts` shared clock
@@ -56,4 +59,4 @@ Browser arena shooter with four cute animals, peer-to-peer over WebRTC. Read REA
   every client keeps agreeing on who is alive after deaths/respawns, and run one client with a skewed clock (override `performance.timeOrigin`).
 
 ## Ideas not done yet
-Weapon pickups, obstacles/maps, bot opponents, TURN server config, mobile touch controls, sound.
+Weapon pickups, obstacles/maps, mobile touch controls, music.
