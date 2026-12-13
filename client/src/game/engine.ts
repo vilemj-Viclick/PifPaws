@@ -57,6 +57,13 @@ interface Effect {
   start: number;
   dur: number;
   color: string;
+  /** set for a death: the falling animal, blood drops and a stain that fades slowly */
+  death?: {
+    slot: number;
+    facing: number;
+    drops: { a: number; v: number; s: number }[];
+    stains: { dx: number; dy: number; r: number }[];
+  };
 }
 
 /** Per-animal timing for the animals this client simulates (me, or bots when leader). */
@@ -259,18 +266,21 @@ export class Game {
     a.facing = f;
     a.ammo = clamp(Math.round(ammo), 0, CLIP_SIZE);
     a.reload = r;
-    if (a.alive && !alive) a.deadAt = now;
+    if (a.alive && !alive) {
+      a.deadAt = now;
+      this.addDeathEffect(a);
+    }
     a.alive = alive;
   }
 
   private applyHit(bulletId: string, victimSlot: number, killerSlot: number, now: number): void {
     this.bullets = this.bullets.filter((b) => b.id !== bulletId);
     const victim = this.animals[victimSlot];
-    if (victim && !victim.mine && victim.alive) {
+    if (victim && victim.alive) {
       victim.alive = false;
       victim.deadAt = now;
-      this.addEffect(victim.x, victim.y, colorOf(victimSlot));
-      if (!victim.occupied && this.isLeader) this.timers[victimSlot]!.respawnAt = now + RESPAWN_MS;
+      this.addDeathEffect(victim);
+      this.timers[victimSlot]!.respawnAt = now + RESPAWN_MS;
     }
     const killer = this.animals[killerSlot];
     if (killer?.mine && victimSlot !== killerSlot) killer.frags++;
@@ -297,18 +307,27 @@ export class Game {
     return new Set(owners.flatMap((o, i) => (o !== null ? [i] : [])));
   }
 
+  /** Coming back from the dead keeps the clip/reload state: a reload in progress carries on. */
   private respawn(a: AnimalState, now: number, owners = this.slotOwner): void {
     const spot = pickSpot(a.slot, this.bodies(a.slot), this.playerSlots(owners)) ?? CORNERS[a.slot]!;
     a.alive = true;
-    a.ammo = CLIP_SIZE;
-    a.reload = -1;
     a.invulnUntil = now + INVULN_MS;
-    this.timers[a.slot]!.reloadEndsAt = 0;
     this.startTeleport(a, spot.x, spot.y, false, now);
   }
 
   private addEffect(x: number, y: number, color: string): void {
     this.effects.push({ x, y, start: performance.now(), dur: 500, color });
+  }
+
+  /** Cartoon death: the animal tumbles away while blood sprays and leaves a stain on the grass. */
+  private addDeathEffect(a: AnimalState): void {
+    const drops = Array.from({ length: 22 }, () => ({ a: rand(0, Math.PI * 2), v: rand(25, 95), s: rand(2.5, 6) }));
+    const stains = Array.from({ length: 9 }, () => {
+      const ang = rand(0, Math.PI * 2);
+      const d = rand(0, 34);
+      return { dx: Math.cos(ang) * d, dy: Math.sin(ang) * d * 0.8, r: rand(5, 16) };
+    });
+    this.effects.push({ x: a.x, y: a.y, start: performance.now(), dur: 3600, color: '#c1121f', death: { slot: a.slot, facing: a.facing, drops, stains } });
   }
 
   /** Reload bookkeeping shared by me and the bots I simulate. */
@@ -392,11 +411,6 @@ export class Game {
       if (!b) continue;
       this.net.broadcast({ t: 'h', id: b.id, victim: a.slot, killer: b.slot }, true);
       this.applyHit(b.id, a.slot, b.slot, now);
-      a.alive = false;
-      a.ammo = 0;
-      a.deadAt = now;
-      this.addEffect(a.x, a.y, colorOf(a.slot));
-      this.timers[a.slot]!.respawnAt = now + RESPAWN_MS;
       if (a.mine) this.sendState(a, true);
     }
     this.bullets = this.bullets.filter((b) => b.x > -20 && b.x < ARENA_W + 20 && b.y > -20 && b.y < ARENA_H + 20);
@@ -428,6 +442,7 @@ export class Game {
    */
   private updateMe(me: AnimalState, dt: number, now: number): void {
     const t = this.timers[me.slot]!;
+    this.tickReload(me, now); // reloading continues while dead
     if (!me.alive) {
       if (now >= t.respawnAt) this.respawn(me, now);
       return;
@@ -448,7 +463,6 @@ export class Game {
     }
     me.tx = me.x;
     me.ty = me.y;
-    this.tickReload(me, now);
     if (this.keys.fire && this.canFire(me, now)) this.fire(me, now);
   }
 
@@ -477,14 +491,13 @@ export class Game {
   private updateBot(a: AnimalState, now: number): void {
     const brain = this.brain(a.slot, now);
     const t = this.timers[a.slot]!;
+    this.tickReload(a, now); // reloading continues while dead
     if (!a.alive) {
       if (t.respawnAt <= a.deadAt) t.respawnAt = a.deadAt + RESPAWN_MS; // e.g. a new leader inherits a dead bot
       if (now >= t.respawnAt) {
         const spot = pickSpot(a.slot, this.bodies(a.slot), this.playerSlots());
         if (spot) {
           a.alive = true;
-          a.ammo = CLIP_SIZE;
-          a.reload = -1;
           a.invulnUntil = now + INVULN_MS;
           this.startTeleport(a, spot.x, spot.y, false, now);
         }
@@ -492,7 +505,6 @@ export class Game {
       return;
     }
     if (this.isTeleporting(a, now)) return;
-    this.tickReload(a, now);
 
     // dodge: an incoming bullet makes the bot hop away
     if (now >= brain.nextReactAt) {
@@ -546,6 +558,8 @@ export class Game {
     ctx.lineWidth = 6;
     ctx.strokeRect(3, 3, ARENA_W - 6, ARENA_H - 6);
 
+    for (const e of this.effects) if (e.death) this.drawStain(e, now);
+
     for (const a of this.animals) {
       if (!a.alive) continue;
       const species = SPECIES[a.slot]!;
@@ -585,6 +599,56 @@ export class Game {
     }
 
     this.effects = this.effects.filter((e) => now - e.start < e.dur);
-    for (const e of this.effects) drawPoof(ctx, e.x, e.y, (now - e.start) / e.dur, e.color);
+    for (const e of this.effects) {
+      if (e.death) this.drawDeath(e, now);
+      else drawPoof(ctx, e.x, e.y, (now - e.start) / e.dur, e.color);
+    }
+  }
+
+  private drawStain(e: Effect, now: number): void {
+    const age = Math.max(0, now - e.start);
+    const fade = 1 - clamp((age - 1500) / (e.dur - 1500), 0, 1);
+    const grow = Math.min(1, age / 250);
+    const ctx = this.ctx;
+    ctx.save();
+    for (const s of e.death!.stains) {
+      ctx.fillStyle = `rgba(140,10,22,${0.7 * fade})`;
+      ctx.beginPath();
+      ctx.ellipse(e.x + s.dx, e.y + s.dy, s.r * grow, s.r * 0.8 * grow, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(200,25,40,${0.55 * fade})`;
+      ctx.beginPath();
+      ctx.ellipse(e.x + s.dx - 1, e.y + s.dy - 1, s.r * 0.55 * grow, s.r * 0.45 * grow, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawDeath(e: Effect, now: number): void {
+    const d = e.death!;
+    const ctx = this.ctx;
+    const age = Math.max(0, now - e.start);
+    const body = clamp(age / 700, 0, 1);
+    if (body < 1) {
+      // the animal spins and shrinks away
+      ctx.save();
+      ctx.translate(e.x, e.y - Math.sin(body * Math.PI) * 18);
+      ctx.rotate(body * Math.PI * 3);
+      drawAnimal(ctx, SPECIES[d.slot]!, 0, 0, ANIMAL_R, d.facing, { scale: 1 - body * 0.85, alpha: 1 - body * 0.7 });
+      ctx.restore();
+    }
+    const p = clamp(age / 900, 0, 1);
+    if (p < 1) {
+      const out = 1 - (1 - p) * (1 - p);
+      ctx.save();
+      for (const dr of d.drops) {
+        ctx.globalAlpha = 1 - p * p;
+        ctx.fillStyle = '#c1121f';
+        ctx.beginPath();
+        ctx.arc(e.x + Math.cos(dr.a) * dr.v * out, e.y + Math.sin(dr.a) * dr.v * out, dr.s * (1 - p * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
