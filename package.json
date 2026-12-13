@@ -15,6 +15,7 @@
     "build:server": "npm run -w server build",
     "build:client": "npm run -w client build",
     "start": "npm run -w server start",
+    "deploy": "node scripts/deploy.mjs",
     "typecheck": "npm run -w server typecheck && npm run -w client typecheck",
     "test": "npm run -w client test"
   },

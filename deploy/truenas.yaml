@@ -1,0 +1,8 @@
+# TrueNAS SCALE: Apps > Discover Apps > menu (three dots) > Install via YAML, name the app "pifpaws", paste this.
+services:
+  pifpaws:
+    image: ghcr.io/vilemj-viclick/pifpaws:latest
+    pull_policy: always
+    restart: unless-stopped
+    ports:
+      - "30080:8080" # change 30080 if something else on the NAS already uses it

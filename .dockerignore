@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env*
+.git
+.vscode
+.idea
+coverage
+test-results
+playwright-report
