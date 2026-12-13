@@ -46,6 +46,11 @@ export function Hud({ snapshot, owners, links }: { snapshot: HudSnapshot; owners
               <div className="name">
                 {look.name}
                 <span className="tag">{a.mine ? 'you' : a.occupied ? 'player' : 'bot'}</span>
+                {a.authority && (
+                  <span className="tag auth" title="This player's browser is the current authority: it decides who got hit and runs the bots">
+                    server
+                  </span>
+                )}
                 {link && (
                   <span className={`tag link ${link}`} title={link === 'direct' ? 'Direct peer-to-peer connection' : link === 'relayed' ? 'No direct connection possible: relayed through the server' : 'Connecting directly...'}>
                     {link}
