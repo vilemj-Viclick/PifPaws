@@ -5,4 +5,4 @@ services:
     pull_policy: always
     restart: unless-stopped
     ports:
-      - "30080:8080" # change 30080 if something else on the NAS already uses it
+      - "31370:8080" # change 30080 if something else on the NAS already uses it
