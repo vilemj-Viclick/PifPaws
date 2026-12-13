@@ -32,7 +32,7 @@ Your own status tile is always first (bottom-left) and larger. It shows frags an
 
 ## Sound
 
-All sounds are synthesised with WebAudio (`client/src/game/audio.ts`), so there are no audio files and no licensing questions: 5 silenced-blaster shots, 3 teleports, 5 deaths (splat plus a high squeal) and 4 spawn sounds (woop, pop, bloop, twinkle). Each kind rotates through its variations, with slight random pitch and stereo panning by arena position. Audio starts after the first click or key press (browser rule). Volume and mute are remembered; the mix is in `tweaks.ts`.
+All sounds are synthesised with WebAudio (`client/src/game/audio.ts`), so there are no audio files and no licensing questions: 5 silenced-blaster "pew" shots, 3 teleports, 5 deaths (wet splat plus a painful groan), 4 spawn sounds (woop, pop, bloop, twinkle), a dry click when you shoot with an empty clip and a magazine click-clack when your reload finishes (both only for your own animal). Each kind rotates through its variations, with slight random pitch and stereo panning by arena position. Audio starts after the first click or key press (browser rule). Volume and mute are remembered; the mix is in `tweaks.ts`.
 
 ## Tweaking the game
 

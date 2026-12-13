@@ -89,7 +89,10 @@ export const SOUND_DEFAULT_MUTED = false;
 /** Relative loudness of each kind of sound, 0..1. */
 export const SOUND_VOLUME_SHOT = 0.8;
 export const SOUND_VOLUME_TELEPORT = 0.7;
-export const SOUND_VOLUME_DEATH = 1;
+export const SOUND_VOLUME_DEATH = 1.6;
 export const SOUND_VOLUME_SPAWN = 0.7;
+/** Click of the trigger on an empty clip, and the magazine sound when your reload finishes (own animal only). */
+export const SOUND_VOLUME_EMPTY = 0.7;
+export const SOUND_VOLUME_RELOAD = 0.8;
 /** Sounds of animals other than yours are this much quieter (1 = same as yours). */
 export const SOUND_OTHERS_GAIN = 0.7;

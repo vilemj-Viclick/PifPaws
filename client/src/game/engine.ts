@@ -217,7 +217,10 @@ export class Game {
 
   /** Call on each fresh Space key press (not on key repeat). */
   pressFire(): void {
-    if (this.mySlot !== null) this.firePressedAt = this.now();
+    if (this.mySlot === null) return;
+    this.firePressedAt = this.now();
+    const me = this.animals[this.mySlot];
+    if (me?.alive && me.ammo === 0 && !document.hidden) sfx.play('empty', { x: me.x, own: true }); // out of ammo: dry click
   }
 
   start(): void {
@@ -513,6 +516,7 @@ export class Game {
     if (t >= tm.reloadEndsAt) {
       a.reload = -1;
       a.ammo = CLIP_SIZE;
+      if (a.mine && this.fresh(t, 1000)) sfx.play('reload', { x: a.x, own: true }); // only the reloading player hears it
     }
   }
 
