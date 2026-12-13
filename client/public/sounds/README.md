@@ -24,5 +24,5 @@ Prompts that fit the game; generate 3-5 variations of each and download as mp3/w
 - empty: "dry gun trigger click on an empty chamber, very short"
 - reload: "pistol magazine inserted into a gun, click-clack, short"
 
-Only add files you have the right to use (your own generations, or CC0). Record the source and license of every file in
+The files that ship are CC0 (see `CREDITS.md`). Only add files you have the right to use (your own generations, or CC0). Record the source and license of every file in
 `CREDITS.md` next to this file.
