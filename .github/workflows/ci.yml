@@ -9,11 +9,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Check out the branch by name: this repository uses 64-character (SHA-256) commit ids, which
-          # actions/checkout cannot fetch by id, so neither the PR merge ref nor the head sha works.
-          ref: ${{ github.head_ref || github.ref_name }}
+      # actions/checkout cannot handle this repository: it uses SHA-256 object ids and the action
+      # always initialises a SHA-1 repo ("mismatched algorithms"). A plain clone detects the format.
+      - name: Check out the branch
+        env:
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth=1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
       - uses: actions/setup-node@v4
         with:
           node-version: 22
