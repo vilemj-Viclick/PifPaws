@@ -84,6 +84,30 @@ describe('judging', () => {
   });
 });
 
+describe('impact prediction (display)', () => {
+  it('predicts the same impact time the authority later judges', () => {
+    const j = setup();
+    const b = j.addBullet('b1', 0, 120, 200, 500, 0, 0)!;
+    j.predict(2000);
+    expect(b.predHitAt).toBeDefined();
+    const d = j.evaluate(2000)[0]!;
+    expect(b.predHitAt).toBe(d.ts);
+  });
+
+  it('predicts nothing for a protected animal or a miss, and works incrementally', () => {
+    const prot = setup({ x: 500, y: 200, ivUntil: 5000 });
+    const b1 = prot.addBullet('b1', 0, 120, 200, 500, 0, 0)!;
+    prot.predict(2000);
+    expect(b1.predHitAt).toBeUndefined();
+    const j = setup();
+    const b2 = j.addBullet('b2', 0, 120, 200, 500, 0, 0)!;
+    j.predict(300);
+    expect(b2.predHitAt).toBeUndefined(); // not there yet
+    j.predict(900);
+    expect(b2.predHitAt).toBeGreaterThan(690);
+  });
+});
+
 describe('late data cross-check', () => {
   it('a late sample showing the animal in the line of fire still produces the death', () => {
     const j = new Judge();
