@@ -42,6 +42,12 @@ export function App() {
     game.start();
     mesh.connect();
 
+    const clearKeys = () => Object.keys(game.keys).forEach((k) => (game.keys[k as keyof typeof game.keys] = false));
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape' || e.repeat || game.mySlot === null) return;
+      mesh.leave();
+      clearKeys();
+    };
     const onKey = (down: boolean) => (e: KeyboardEvent) => {
       const k = KEY_MAP[e.code];
       if (!k || game.mySlot === null) return;
@@ -54,13 +60,14 @@ export function App() {
     };
     const kd = onKey(true);
     const ku = onKey(false);
-    const clearKeys = () => Object.keys(game.keys).forEach((k) => (game.keys[k as keyof typeof game.keys] = false));
     window.addEventListener('keydown', kd);
     window.addEventListener('keyup', ku);
+    window.addEventListener('keydown', onEscape);
     window.addEventListener('blur', clearKeys);
     return () => {
       window.removeEventListener('keydown', kd);
       window.removeEventListener('keyup', ku);
+      window.removeEventListener('keydown', onEscape);
       window.removeEventListener('blur', clearKeys);
       game.stop();
       mesh.close();
@@ -84,7 +91,7 @@ export function App() {
       <header>
         <h1>PifPaws</h1>
         <span className="sub">
-          {playing ? 'Arrow keys to move · Space to shoot' : `${taken}/${MAX_PLAYERS} players in the arena`}
+          {playing ? 'Arrow keys to move · Space to shoot · Esc to leave' : `${taken}/${MAX_PLAYERS} players in the arena`}
         </span>
         {playing && (
           <button className="ghost" onClick={leave}>
