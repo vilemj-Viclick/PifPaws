@@ -25,9 +25,14 @@ art (all drawn in code, no image assets).
 | --- | --- |
 | Arrow keys | Tap to turn on the spot, hold to walk |
 | Esc | Leave the arena (back to spectating) |
+| M | Mute / unmute sound (volume slider in the header) |
 | Space | Shoot, one bullet per press (6-shot clip, then a reload) |
 
 Your own status tile is always first (bottom-left) and larger. It shows frags and clip ammo, or the reload animation.
+
+## Sound
+
+All sounds are synthesised with WebAudio (`client/src/game/audio.ts`), so there are no audio files and no licensing questions: 5 silenced-blaster shots, 3 teleports, 5 deaths (splat plus a high squeal) and 4 spawn sounds (woop, pop, bloop, twinkle). Each kind rotates through its variations, with slight random pitch and stereo panning by arena position. Audio starts after the first click or key press (browser rule). Volume and mute are remembered; the mix is in `tweaks.ts`.
 
 ## Tweaking the game
 

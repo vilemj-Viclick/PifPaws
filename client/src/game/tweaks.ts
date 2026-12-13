@@ -77,3 +77,19 @@ export const BOT_MIN_AIM_DELAY_MS = 120;
  * more often (late data is cross-checked afterwards either way).
  */
 export const AUTHORITY_HOLDBACK_MS = 60;
+
+// ---- sound ----
+// All sounds are synthesised in the browser (client/src/game/audio.ts); there are no audio files.
+// Players can also change the volume / mute with the control in the header (remembered per browser).
+
+/** Starting volume, 0..1, until a player changes it. */
+export const SOUND_DEFAULT_VOLUME = 0.6;
+/** Start muted? */
+export const SOUND_DEFAULT_MUTED = false;
+/** Relative loudness of each kind of sound, 0..1. */
+export const SOUND_VOLUME_SHOT = 0.8;
+export const SOUND_VOLUME_TELEPORT = 0.7;
+export const SOUND_VOLUME_DEATH = 1;
+export const SOUND_VOLUME_SPAWN = 0.7;
+/** Sounds of animals other than yours are this much quieter (1 = same as yours). */
+export const SOUND_OTHERS_GAIN = 0.7;
